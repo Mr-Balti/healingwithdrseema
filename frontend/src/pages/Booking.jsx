@@ -29,7 +29,7 @@ export default function Booking() {
     } else {
       tData = await therapistService.primary();
     }
-    const t = tData.consultant || tData.therapist;
+    const t = tData?.consultant || tData?.therapist;
     const aData = await therapistService.availability(t._id);
     return [t, aData.slots];
   }, [therapistId]);
