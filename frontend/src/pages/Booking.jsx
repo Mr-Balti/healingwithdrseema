@@ -30,7 +30,7 @@ const { data, loading, error, reload } = useAsync(async () => {
     tData = await therapistService.primary();
   }
   
-  const t = tData?.consultant || tData?.therapist || tData;
+  const t = tData?.consultant || tData?.therapist || tData?.data || tData;
   if (!t || !t._id) {
     throw new Error("Therapist profile data could not be loaded.");
   }
