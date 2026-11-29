@@ -22,17 +22,22 @@ export default function Booking() {
   const initialMode = searchParams.get('mode') || '';
 
   // Fetch consultant and availability
-  const { data, loading, error, reload } = useAsync(async () => {
-    let tData;
-    if (therapistId) {
-      tData = await therapistService.get(therapistId);
-    } else {
-      tData = await therapistService.primary();
-    }
-    const t = tData?.consultant || tData?.therapist;
-    const aData = await therapistService.availability(t._id);
-    return [t, aData.slots];
-  }, [therapistId]);
+const { data, loading, error, reload } = useAsync(async () => {
+  let tData;
+  if (therapistId) {
+    tData = await therapistService.get(therapistId);
+  } else {
+    tData = await therapistService.primary();
+  }
+  
+  const t = tData?.consultant || tData?.therapist || tData;
+  if (!t || !t._id) {
+    throw new Error("Therapist profile data could not be loaded.");
+  }
+  
+  const aData = await therapistService.availability(t._id);
+  return [t, aData?.slots || []];
+}, [therapistId]);
 
   const [sessionType, setSessionType] = useState(initialMode);
   const [slotId, setSlotId] = useState('');
