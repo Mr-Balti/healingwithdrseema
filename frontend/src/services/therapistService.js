@@ -1,6 +1,9 @@
 import { api, qs } from './api.js';
 export const therapistService = {
-  primary: () => api('/therapists/primary'),
+  primary: async () => {
+    const res = await api('/therapists/primary');
+    return res?.consultant || res?.therapist || res?.data || res;
+  },
   list: (params) => api(`/therapists${qs(params)}`),
   get: (id) => api(`/therapists/${id}`),
   availability: (id) => api(`/therapists/${id}/availability`),
