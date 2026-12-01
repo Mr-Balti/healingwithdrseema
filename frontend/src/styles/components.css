@@ -45,6 +45,10 @@
 .field input, .field select, .field textarea { font: inherit; padding: .7rem .85rem; border: 1.5px solid #8AA5A8; border-radius: var(--r-sm); background: #fff; color: var(--ink); min-height: 44px; width: 100%; }
 .field textarea { min-height: 110px; resize: vertical; }
 .field [aria-invalid="true"] { border-color: var(--danger); }
+.password-wrap { position: relative; display: flex; align-items: center; }
+.password-wrap input { padding-right: 2.75rem; }
+.password-toggle { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: .45rem; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 38px; border-radius: var(--r-sm); }
+.password-toggle:hover { color: var(--teal-dark); background: var(--aqua); }
 .hint { color: var(--muted); font-size: .88rem; margin: 0; }
 .field-error { color: var(--danger); font-size: .9rem; margin: 0; }
 .form-card { background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); padding: 1.75rem; box-shadow: var(--shadow); }
@@ -95,7 +99,7 @@
 .section-head p { color: var(--muted); }
 .page-head { background: var(--aqua); padding: 3rem 0 2rem; }
 .page-head p { color: var(--muted); }
-.page-body { padding: 2.5rem 0 1rem; }
+.page-body { padding-top: 2.5rem; padding-bottom: 1rem; }
 
 /* ---------- Hero ---------- */
 .hero { background: var(--aqua); padding: 3.5rem 0 0; overflow: hidden; }

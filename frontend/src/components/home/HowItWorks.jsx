@@ -6,7 +6,7 @@ export default function HowItWorks() {
         <ol className="steps">
           <li>
             <h3>1. Select Mode</h3>
-            <p>Choose Online Video Consultation (PKR 3,500) or In-Clinic Visit (PKR 4,500).</p>
+            <p>Choose a private 40-minute Online Video Consultation or In-Clinic Visit (PKR 10,000).</p>
           </li>
           <li>
             <h3>2. 10-Min Slot Hold</h3>
@@ -17,7 +17,7 @@ export default function HowItWorks() {
             <p>Enter your contact details and check WhatsApp confirmation for instant updates on your phone and email.</p>
           </li>
           <li>
-            <h3>4. Pay & Conquarar</h3>
+            <h3>4. Pay & Confirm</h3>
             <p>Pay securely via Card, JazzCash, EasyPaisa or Raast.</p>
           </li>
         </ol>

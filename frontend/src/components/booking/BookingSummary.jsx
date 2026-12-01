@@ -6,13 +6,13 @@ import { formatDateTime } from '../../utils/formatDate.js';
 import { Clock, ShieldCheck, Lock, CheckCircle2 } from 'lucide-react';
 
 export default function BookingSummary({ therapist, slot, sessionType, onConfirm, loading, error, isWhatsappChecked }) {
-  const fee = sessionType === 'online' ? (therapist?.onlineFee || 3500) : sessionType === 'clinic' ? (therapist?.clinicFee || 4500) : 0;
+  const fee = sessionType === 'online' ? (therapist?.onlineFee || 10000) : sessionType === 'clinic' ? (therapist?.clinicFee || 10000) : 0;
   return (
     <aside className="summary" aria-label="Booking summary">
       <h3 style={{ marginTop: 0, borderBottom: '1px solid var(--line)', paddingBottom: '0.75rem' }}>Consultation Summary</h3>
       <dl>
         <dt>Consultant</dt>
-        <dd>{therapist?.professionalName || 'Dr. Seema'}</dd>
+        <dd>{therapist?.professionalName || 'Dr. Seema Ahmed'}</dd>
 
         <dt>Consultation Mode</dt>
         <dd>{sessionType ? (sessionType === 'online' ? '🌐 Online Video Call (Google Meet)' : '🏥 In-Clinic Visit (F-8 Islamabad)') : 'Not chosen'}</dd>
@@ -21,7 +21,7 @@ export default function BookingSummary({ therapist, slot, sessionType, onConfirm
         <dd>{slot ? formatDateTime(slot.startTime) : 'Select an open slot'}</dd>
 
         <dt>Duration</dt>
-        <dd>60 Minutes Dedicated Clinical Session</dd>
+        <dd>40 Minutes Private Clinical Session</dd>
       </dl>
 
       <div className="total">

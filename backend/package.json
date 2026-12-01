@@ -7,6 +7,7 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "seed": "node src/seed.js",
+    "update:consultant": "node scripts/update-consultant.js",
     "migrate:indexes": "node scripts/migrate-indexes.js",
     "check": "node --check src/server.js"
   },

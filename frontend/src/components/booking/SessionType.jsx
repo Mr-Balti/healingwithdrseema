@@ -15,7 +15,7 @@ export default function SessionType({ therapist, value, onChange }) {
             </strong>
             <span style={{ fontWeight: 700, color: 'var(--teal-strong)' }}>{canOnline ? formatCurrency(therapist.onlineFee) : 'Not offered'}</span>
           </div>
-          <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Meet privately via encrypted Google Meet link from home.</span>
+          <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Private 40-minute encrypted Google Meet consultation from home.</span>
         </button>
 
         <button type="button" className="choice" aria-pressed={value === 'clinic'} disabled={!canClinic} onClick={() => onChange('clinic')}>
@@ -25,7 +25,7 @@ export default function SessionType({ therapist, value, onChange }) {
             </strong>
             <span style={{ fontWeight: 700, color: 'var(--teal-strong)' }}>{canClinic ? formatCurrency(therapist.clinicFee) : 'Not offered'}</span>
           </div>
-          <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Visit Dr. Seema's clinic in F-8 Markaz, Islamabad.</span>
+          <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Exclusive 40-minute visit at Dr. Seema Ahmed's clinic in F-8 Markaz, Islamabad.</span>
         </button>
       </div>
     </fieldset>

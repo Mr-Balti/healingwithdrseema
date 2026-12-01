@@ -228,8 +228,8 @@ export default function PaymentResult() {
 
             <div>
               <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>Consultant</span>
-              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--teal-dark)' }}>{a.therapist?.professionalName || 'Dr. Seema'}</div>
-              <span style={{ fontSize: '0.85rem', color: 'var(--teal-strong)', fontWeight: 600 }}>Senior Clinical Psychologist</span>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--teal-dark)' }}>{a.therapist?.professionalName || 'Dr. Seema Ahmed'}</div>
+              <span style={{ fontSize: '0.85rem', color: 'var(--teal-strong)', fontWeight: 600 }}>Consultant Clinical Psychologist</span>
             </div>
 
             <div>
@@ -238,7 +238,7 @@ export default function PaymentResult() {
                 {isOnline ? <Video size={18} color="var(--teal-strong)" /> : <MapPin size={18} color="var(--teal-strong)" />}
                 {isOnline ? 'Online Video Call' : 'In-Clinic Visit'}
               </div>
-              <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>50 Minutes Clinical Session</span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>40 Minutes Private Clinical Session</span>
             </div>
 
             <div>

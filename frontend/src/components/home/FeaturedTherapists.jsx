@@ -33,38 +33,46 @@ export default function FeaturedTherapists() {
 
             <div>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', marginBottom: '0.4rem' }}>
-                <h3 style={{ fontSize: '1.75rem', margin: 0, color: 'var(--teal-dark)' }}>{consultant?.professionalName || 'Dr. Seema'}</h3>
+                <h3 style={{ fontSize: '1.75rem', margin: 0, color: 'var(--teal-dark)' }}>{consultant?.professionalName || 'Dr. Seema Ahmed'}</h3>
                 <span className="badge badge-ok"><CheckCircle size={14} /> Verified Consultant</span>
               </div>
               <p style={{ color: 'var(--teal-strong)', fontWeight: 600, fontSize: '1.05rem', margin: '0 0 1rem' }}>
-                Senior Clinical Psychologist & Mental Health Consultant (10+ Years Experience)
+                Consultant Clinical Psychologist &amp; Traumatologist ({consultant?.experienceYears || 20}+ Years Experience)
               </p>
               <p style={{ color: 'var(--ink)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
-      {consultant?.bio || 'Dr. Seema is a licensed Senior Clinical Psychologist & Psychological Consultant with over 10 years of clinical experience. Specializing in anxiety management, depression relief, Cognitive Behavioral Therapy (CBT), emotional regulation, stress reduction, and compassionate relationship counseling.'}
+      {consultant?.bio || 'Dr. Seema Ahmed (Ph.D., UK) is a Senior Consultant Clinical Psychologist and Traumatologist with over 20 years of clinical, NHS (Edinburgh, UK), academic, and international humanitarian experience (UNHCR, World Bank, WHO, ICRC). Offering exclusive, strictly confidential 40-minute private consultations for discerning and elite clientele.'}
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem', background: 'var(--cream)', padding: '1rem', borderRadius: 'var(--r-sm)', marginBottom: '1.5rem' }}>
                 <div>
                   <strong style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--teal-dark)' }}><Award size={16} /> Key Qualifications</strong>
                   <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.2rem', fontSize: '0.88rem', color: 'var(--muted)' }}>
-                    <li>M.Phil in Clinical Psychology (Gold Medalist)</li>
-                    <li>Licensed Consultant (PACP Certified)</li>
-                    <li>Advanced CBT Specialist</li>
+                    {consultant?.qualifications?.length ? (
+                      consultant.qualifications.slice(0, 4).map((q, i) => (
+                        <li key={i}>{q.title}{q.institution ? ` — ${q.institution}` : ''}</li>
+                      ))
+                    ) : (
+                      <>
+                        <li>Ph.D. in Trauma &amp; Psychosocial Wellbeing (Northumbria University, UK)</li>
+                        <li>M.Sc. in Clinical Psychology (University of Peshawar)</li>
+                        <li>Clinical Practice (NHS, Edinburgh, UK) &amp; STMU Islamabad</li>
+                      </>
+                    )}
                   </ul>
                 </div>
                 <div>
-                  <strong style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--teal-dark)' }}><MapPin size={16} /> Consultation Options</strong>
+                  <strong style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--teal-dark)' }}><MapPin size={16} /> Private Consultation (40 Mins)</strong>
                   <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.2rem', fontSize: '0.88rem', color: 'var(--muted)' }}>
-                    <li>Online Video: {formatCurrency(consultant?.onlineFee || 3500)}</li>
-                    <li>Clinic Visit: {formatCurrency(consultant?.clinicFee || 4500)}</li>
+                    <li>Online Video (40 min): {formatCurrency(consultant?.onlineFee || 10000)}</li>
+                    <li>Clinic Visit (40 min): {formatCurrency(consultant?.clinicFee || 10000)}</li>
                     <li>Location: F-8 Markaz, Islamabad</li>
                   </ul>
                 </div>
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-                <Button to="/book"><Calendar size={18} /> Book Consultation with Dr. Seema</Button>
-                <Button to="/about" variant="secondary">Full Biography & Education</Button>
+                <Button to="/book"><Calendar size={18} /> Book Consultation with Dr. Seema Ahmed</Button>
+                <Button to="/about" variant="secondary">Full Biography &amp; Education</Button>
               </div>
             </div>
           </div>

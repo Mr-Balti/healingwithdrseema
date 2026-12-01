@@ -78,7 +78,7 @@ export default function Footer() {
       </div>
 
       {/* Main Footer Body */}
-      <div className="container" style={{ padding: '3.5rem 0 2.5rem' }}>
+      <div className="container" style={{ paddingTop: '3.5rem', paddingBottom: '2.5rem' }}>
         <div className="footer-grid" style={{ marginBottom: '3rem' }}>
 
           {/* Column 1 — Brand */}
@@ -93,20 +93,20 @@ export default function Footer() {
                   onError={(e) => { e.target.style.display = 'none'; }}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
-                  <span style={{ fontWeight: 800, fontSize: '1.2rem', color: '#fff', letterSpacing: '-0.02em' }}>Healing With Dr.Seema</span>
-                  <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.09em', textTransform: 'uppercase' }}>Consultant Clinical Psychologist | Trauma    & Wellbeing Specialist</span>
+                  <span style={{ fontWeight: 800, fontSize: '1.2rem', color: '#fff', letterSpacing: '-0.02em' }}>Healing With Dr. Seema Ahmed</span>
+                  <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.09em', textTransform: 'uppercase' }}>Consultant Clinical Psychologist | Ph.D. (UK)</span>
                 </div>
               </Link>
             </div>
 
             <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '0.9rem', lineHeight: 1.7, marginBottom: '1.25rem', maxWidth: 290 }}>
-              Dedicated, confidential psychological consultancy and clinical support. 
-              Evidence based therapy tailored to your life — online or in-clinic.
+              Exclusive, strictly confidential psychological consultancy for discerning clientele. 
+              Evidence-based 40-minute private sessions — online or in-clinic.
             </p>
 
             {/* Trust Badges */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-              {['PACP Certified', '100% Confidential', '10+ Years'].map((badge) => (
+              {['Ph.D. (UK)', '100% Confidential', '20+ Years'].map((badge) => (
                 <span key={badge} style={{
                   display: 'inline-flex',
                   alignItems: 'center',

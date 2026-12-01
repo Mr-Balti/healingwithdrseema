@@ -11,7 +11,7 @@ import { formatDateTime } from '../utils/formatDate.js';
 
 export default function TherapistAvailability() {
   const { data, loading, error, reload } = useAsync(() => therapistService.myAvailability(), []);
-  const [f, setF] = useState({ start: '', end: '', sessionType: 'both', slotMinutes: '60' });
+  const [f, setF] = useState({ start: '', end: '', sessionType: 'both', slotMinutes: '40' });
   const [state, setState] = useState({ loading: false, error: '', ok: '' });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -47,7 +47,7 @@ export default function TherapistAvailability() {
             <option value="both">Online or clinic</option><option value="online">Online only</option><option value="clinic">Clinic only</option>
           </Input>
           <Input label="Split into slots of" as="select" value={f.slotMinutes} onChange={set('slotMinutes')}>
-            <option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option>
+            <option value="30">30 minutes</option><option value="40">40 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option>
           </Input>
         </div>
         <Button type="submit" loading={state.loading}>Add slots</Button>
