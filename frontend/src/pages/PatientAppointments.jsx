@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { CalendarDays } from 'lucide-react';
 import { appointmentService } from '../services/appointmentService.js';
 import useAsync from '../hooks/useAsync.js';
+import { useToast, useConfirm } from '../context/UIContext.jsx';
+import { useSettings } from '../context/SettingsContext.jsx';
 import Loader from '../components/common/Loader.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
@@ -13,6 +15,9 @@ import { statusLabel, statusTone } from '../utils/roles.js';
 
 export default function PatientAppointments() {
   const { data, loading, error, reload } = useAsync(() => appointmentService.mine(), []);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { settings } = useSettings();
   const [tab, setTab] = useState('upcoming');
   const [msg, setMsg] = useState({ error: '', ok: '' });
   const [details, setDetails] = useState({});
@@ -33,18 +38,38 @@ export default function PatientAppointments() {
 
   const cancel = async (a) => {
     const paid = a.bookingStatus === 'confirmed';
-    const confirmMsg = paid 
-      ? 'Cancel this appointment?\n\nCancellation Policy Notice:\n• 24+ hours before session: 10% administrative fee deduction (90% refund)\n• 12 to 24 hours before session: 30% deduction (70% refund)\n• Less than 12 hours: 50% deduction (50% refund)\n\nDo you want to proceed?'
-      : 'Cancel this booking?';
+    const d24 = settings.cancel24hDeductionPercent ?? 10;
+    const d12 = settings.cancel12to24hDeductionPercent ?? 30;
+    const dUnder = settings.cancelUnder12hDeductionPercent ?? 50;
 
-    if (!window.confirm(confirmMsg)) return;
+    const ok = await confirm({
+      title: paid ? 'Cancel Confirmed Appointment?' : 'Cancel Pending Booking?',
+      message: paid
+        ? 'Cancellation Policy deductions apply to confirmed bookings:'
+        : 'Are you sure you want to cancel this pending booking and release the time slot?',
+      details: paid
+        ? [
+            `24+ hours before session: ${d24}% administrative fee (${100 - d24}% refund)`,
+            `12 to 24 hours before session: ${d12}% deduction (${100 - d12}% refund)`,
+            `Less than 12 hours: ${dUnder}% deduction (${100 - dUnder}% refund)`,
+          ]
+        : [],
+      confirmText: 'Yes, Cancel Appointment',
+      cancelText: 'Keep Appointment',
+      tone: 'danger',
+    });
 
-    try { 
-      const r = await appointmentService.cancel(a._id); 
-      setMsg({ error: '', ok: r.message || 'Booking cancelled.' }); 
-      reload(); 
-    } catch (err) { 
-      setMsg({ error: err.message, ok: '' }); 
+    if (!ok) return;
+
+    try {
+      const r = await appointmentService.cancel(a._id);
+      const text = r.message || 'Booking cancelled.';
+      setMsg({ error: '', ok: text });
+      toast.success(text);
+      reload();
+    } catch (err) {
+      setMsg({ error: err.message, ok: '' });
+      toast.error(err.message);
     }
   };
 

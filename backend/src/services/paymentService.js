@@ -3,6 +3,8 @@ import Payment from '../models/Payment.js';
 import Appointment from '../models/Appointment.js';
 import Availability from '../models/Availability.js';
 import Therapist from '../models/Therapist.js';
+import User from '../models/User.js';
+import Setting from '../models/Setting.js';
 import { paymentConfig } from '../config/payment.js';
 import { ApiError } from '../utils/ApiError.js';
 import { notify, sendBookingConfirmationEmail } from './notificationService.js';
@@ -393,19 +395,25 @@ export async function applyVerifiedResult({ transactionReference, status, amount
   }
 
   // Send confirmation email to patient (guest or registered)
-  const patientEmail = appointment.guestInfo?.email;
-  const patientName  = appointment.guestInfo?.name || 'Patient';
+  const patientUser = appointment.patientId
+    ? await User.findById(appointment.patientId).select('name email').lean()
+    : null;
+  const patientEmail = appointment.guestInfo?.email || patientUser?.email;
+  const patientName = appointment.guestInfo?.name || patientUser?.name || 'Valued Patient';
   if (patientEmail) {
     await sendBookingConfirmationEmail({
-      to:           patientEmail,
+      to: patientEmail,
       patientName,
       ticketNumber: appointment.ticketNumber,
-      sessionType:  appointment.sessionType,
-      startTime:    appointment.startTime,
-      amount:       appointment.amount,
-      currency:     appointment.currency,
-      meetingLink:  sessionDetails.meetingLink,
-      clinicAddress:sessionDetails.clinicAddress,
+      sessionType: appointment.sessionType,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+      amount: appointment.amount,
+      currency: appointment.currency,
+      meetingLink: sessionDetails.meetingLink,
+      clinicAddress: sessionDetails.clinicAddress,
+      consultantName: therapist?.professionalName,
+      instructions: sessionDetails.instructions,
     });
   }
 

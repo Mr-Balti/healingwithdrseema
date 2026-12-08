@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { appointmentService } from '../services/appointmentService.js';
 import useAsync from '../hooks/useAsync.js';
+import { useSettings } from '../context/SettingsContext.jsx';
 import Loader from '../components/common/Loader.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import Button from '../components/common/Button.jsx';
@@ -22,6 +23,7 @@ import { formatDateTime, formatDay, formatTime } from '../utils/formatDate.js';
 
 export default function PaymentResult() {
   const { appointmentId } = useParams();
+  const { settings } = useSettings();
   const { data, loading, error, refetch } = useAsync(() => appointmentService.get(appointmentId), [appointmentId]);
 
   if (loading) return <div className="container" style={{ padding: '3rem 0' }}><Loader label="Retrieving your confirmed appointment details..." /></div>;
@@ -36,10 +38,13 @@ export default function PaymentResult() {
   const patientPhone = a.patient?.phone || a.guestInfo?.phone || '';
   const appointmentRef = a.ticketNumber || `SEM-${a._id.slice(-6).toUpperCase()}-PK`;
   const receiptNum = p?.receiptNumber || `RCT-SEM-${Date.now().toString(36).toUpperCase()}`;
-  
+
   const adminProvidedLink = a.sessionDetails?.meetingLink || '';
-  const clinicAddress = a.sessionDetails?.clinicAddress || 'Dr. Seema Psychological Consultancy Clinic, Suite 402, Executive Healthcare Plaza, F-8 Markaz, Islamabad';
-  const clinicWhatsappNumber = '923408013664';
+  const clinicAddress = a.sessionDetails?.clinicAddress || settings.clinicAddress || 'Dr. Seema Psychological Consultancy Clinic, Suite 402, Executive Healthcare Plaza, F-8 Markaz, Islamabad';
+  const clinicWhatsappNumber = settings.adminWhatsapp || '923408013664';
+  const slotDuration = a.startTime && a.endTime
+    ? Math.max(15, Math.round((new Date(a.endTime) - new Date(a.startTime)) / 60000))
+    : (settings.sessionDurationMinutes || 40);
 
   const requestLinkWhatsappText = encodeURIComponent(
     `Assalam-o-Alaikum Dr. Seema Team!\n\n` +
@@ -238,7 +243,7 @@ export default function PaymentResult() {
                 {isOnline ? <Video size={18} color="var(--teal-strong)" /> : <MapPin size={18} color="var(--teal-strong)" />}
                 {isOnline ? 'Online Video Call' : 'In-Clinic Visit'}
               </div>
-              <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>40 Minutes Private Clinical Session</span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>{slotDuration} Minutes Private Clinical Session</span>
             </div>
 
             <div>
@@ -351,7 +356,7 @@ export default function PaymentResult() {
                     🏥 {clinicAddress}
                   </span>
                   <a
-                    href="https://maps.google.com/?q=F-8+Markaz+Islamabad"
+                    href={settings.clinicMapUrl || 'https://maps.google.com/?q=F-8+Markaz+Islamabad'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary btn-sm"

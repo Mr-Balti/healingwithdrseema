@@ -4,6 +4,8 @@ import { Wallet, ShieldCheck, Lock, Clock, CheckCircle2, Upload, MessageCircle, 
 import { appointmentService } from '../services/appointmentService.js';
 import { paymentService } from '../services/paymentService.js';
 import useAsync from '../hooks/useAsync.js';
+import { useToast, useConfirm } from '../context/UIContext.jsx';
+import { useSettings } from '../context/SettingsContext.jsx';
 import Loader from '../components/common/Loader.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import Button from '../components/common/Button.jsx';
@@ -24,15 +26,18 @@ function useCountdown(iso) {
 export default function Checkout() {
   const { appointmentId } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { settings } = useSettings();
   const { data, loading, error } = useAsync(() => appointmentService.get(appointmentId), [appointmentId]);
 
   const [paymentMethod, setPaymentMethod] = useState('easypaisa');
   const [receiptFile, setReceiptFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiedTicket, setCopiedTicket] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
-  // Smooth scroll to top automatically when payment slip is successfully submitted
   useEffect(() => {
     if (isSubmitted) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -48,27 +53,28 @@ export default function Checkout() {
   const dataAppointment = data?.appointment;
   const secs = useCountdown(dataAppointment?.reservationExpiresAt);
 
-  const ADMIN_WHATSAPP = '923408013664';
+  const ADMIN_WHATSAPP = settings.adminWhatsapp || '923408013664';
+  const holdMins = settings.reservationHoldMinutes || 10;
   const clinicAccounts = {
     easypaisa: {
       label: 'EasyPaisa Mobile Account',
-      title: 'Muhammad Rizwan',
-      number: '0340-8013664',
+      title: settings.easypaisaTitle || 'Dr. Seema',
+      number: settings.easypaisaNumber || '0340-8013664',
       bankName: 'EasyPaisa / Telenor Microfinance',
       qrImage: '/images/easypaisa-qr.png',
     },
     jazzcash: {
       label: 'JazzCash Mobile Account',
-      title: 'Muhammad Rizwan',
-      number: '0340-8013664',
+      title: settings.jazzcashTitle || 'Dr. Seema',
+      number: settings.jazzcashNumber || '0340-8013664',
       bankName: 'JazzCash / Mobilink Microfinance',
       qrImage: '/images/easypaisa-qr.png',
     },
     raast: {
       label: 'Raast / Bank Transfer',
-      title: 'Muhammad Rizwan',
-      number: 'PK36MEZN0001234567890123',
-      bankName: 'Meezan Bank (Islamabad)',
+      title: settings.raastTitle || 'Dr. Seema',
+      number: settings.raastIban || 'PK36MEZN0001234567890123',
+      bankName: settings.raastBankName || 'Meezan Bank (Islamabad)',
       qrImage: '/images/easypaisa-qr.png',
     },
   };
@@ -102,6 +108,7 @@ export default function Checkout() {
   const handleCopyAccount = () => {
     navigator.clipboard.writeText(currentAccount.number);
     setCopied(true);
+    toast.success('Account number copied to clipboard.');
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -151,9 +158,17 @@ export default function Checkout() {
   const whatsappUrl = `https://wa.me/${ADMIN_WHATSAPP}?text=${whatsappMessage}`;
 
   const cancel = async () => {
-    if (!window.confirm('Are you sure you want to cancel this booking and release the held slot?')) return;
+    const ok = await confirm({
+      title: 'Cancel Reservation?',
+      message: 'Are you sure you want to cancel this booking and release the held time slot?',
+      confirmText: 'Yes, Release Slot',
+      cancelText: 'Keep Slot',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await appointmentService.cancel(a._id);
+      toast.info('Booking cancelled and time slot released.');
       navigate('/');
     } catch (err) {
       setState({ busy: false, stage: '', error: err.message });
@@ -239,15 +254,17 @@ export default function Checkout() {
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(a.ticketNumber || a._id);
-                    alert('Appointment Reference ID copied to clipboard!');
+                    setCopiedTicket(true);
+                    toast.success('Appointment Reference ID copied to clipboard!');
+                    setTimeout(() => setCopiedTicket(false), 2200);
                   }}
                   style={{
-                    background: 'var(--teal-strong)', color: '#fff', border: 'none',
+                    background: copiedTicket ? '#059669' : 'var(--teal-strong)', color: '#fff', border: 'none',
                     borderRadius: '4px', padding: '0.35rem 0.7rem', cursor: 'pointer',
                     fontSize: '0.8rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.25rem'
                   }}
                 >
-                  <Copy size={13} /> Copy ID
+                  {copiedTicket ? <><Check size={13} /> Copied!</> : <><Copy size={13} /> Copy ID</>}
                 </button>
               </div>
 
@@ -358,10 +375,10 @@ export default function Checkout() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <Clock size={24} style={{ flexShrink: 0 }} />
             <div>
-              <strong>{expired ? 'Reservation Expired' : '10-Minute Slot Hold Active'}</strong>
+              <strong>{expired ? 'Reservation Expired' : `${holdMins}-Minute Slot Hold Active`}</strong>
               <p style={{ margin: '0.1rem 0 0', fontSize: '0.9rem', opacity: 0.9 }}>
                 {expired
-                  ? 'Your 10-minute window passed. Please book again.'
+                  ? `Your ${holdMins}-minute window passed. Please book again.`
                   : `Complete transfer and upload your slip before timer runs out.`}
               </p>
             </div>

@@ -1,5 +1,16 @@
 import { Outlet } from 'react-router-dom';
-import { LayoutDashboard, CalendarDays, UserRound, Clock, Stethoscope, CreditCard, Users, ScrollText } from 'lucide-react';
+import {
+  LayoutDashboard,
+  CalendarDays,
+  CalendarClock,
+  UserRound,
+  Clock,
+  Stethoscope,
+  CreditCard,
+  Users,
+  ScrollText,
+  SlidersHorizontal,
+} from 'lucide-react';
 import Navbar from './Navbar.jsx';
 import Sidebar from './Sidebar.jsx';
 import useAuth from '../../hooks/useAuth.js';
@@ -18,11 +29,13 @@ const LINKS = {
   ],
   admin: [
     { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/admin/therapists', label: 'Therapists', icon: Stethoscope },
+    { to: '/admin/schedule', label: 'Schedule & Slots', icon: CalendarClock },
     { to: '/admin/appointments', label: 'Appointments', icon: CalendarDays },
-    { to: '/admin/payments', label: 'Payments and refunds', icon: CreditCard },
+    { to: '/admin/payments', label: 'Payments & Refunds', icon: CreditCard },
+    { to: '/admin/therapists', label: 'Consultants', icon: Stethoscope },
     { to: '/admin/users', label: 'Users', icon: Users },
-    { to: '/admin/audit', label: 'Audit and support', icon: ScrollText },
+    { to: '/admin/settings', label: 'Clinic Settings', icon: SlidersHorizontal },
+    { to: '/admin/audit', label: 'Audit & Support', icon: ScrollText },
   ],
 };
 

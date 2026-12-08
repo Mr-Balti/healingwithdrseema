@@ -1,0 +1,71 @@
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { api } from '../services/api.js';
+
+const DEFAULT_SETTINGS = {
+  easypaisaNumber: '0340-8013664',
+  easypaisaTitle: 'Muhammad Rizwan',
+  jazzcashNumber: '0340-8013664',
+  jazzcashTitle: 'Muhammad Rizwan',
+  raastIban: 'PK36MEZN0001234567890123',
+  raastTitle: 'Muhammad Rizwan',
+  raastBankName: 'Meezan Bank (Islamabad)',
+  adminWhatsapp: '923408013664',
+  clinicName: 'Healing With Seema',
+  consultantName: 'Dr. Seema Ahmed',
+  consultantTitle: 'Consultant Clinical Psychologist | Ph.D. (UK)',
+  clinicAddress: 'Dr. Seema Ahmed Psychological Consultancy Clinic, Suite 402, Executive Healthcare Plaza, F-8 Markaz, Islamabad',
+  clinicMapUrl: 'https://maps.google.com/?q=F-8+Markaz+Islamabad',
+  supportEmail: 'support@healingwithseema.com',
+  supportPhone: '+92 340 8013664',
+  heroTitle: 'Restore Emotional Balance & Inner Calm.',
+  heroSubtitle:
+    'Exclusive, evidence-based psychological consultancy tailored for discerning clientele. Schedule strictly confidential private sessions online via secure video call or visit our private clinic in F-8 Markaz, Islamabad.',
+  currency: 'PKR',
+  onlineFee: 10000,
+  clinicFee: 10000,
+  sessionDurationMinutes: 40,
+  onlineEnabled: true,
+  clinicEnabled: true,
+  onlineLabel: 'Online Video Call',
+  clinicLabel: 'In-Clinic Visit',
+  onlineDescription: 'Private encrypted Google Meet consultation from anywhere in Pakistan or abroad.',
+  clinicDescription: 'Exclusive in-person visit at our peaceful clinic in F-8 Markaz, Islamabad.',
+  reservationHoldMinutes: 10,
+  minAdvanceBookingMinutes: 30,
+  cancel24hDeductionPercent: 10,
+  cancel12to24hDeductionPercent: 30,
+  cancelUnder12hDeductionPercent: 50,
+  services: [],
+  faqs: [],
+};
+
+const SettingsContext = createContext({ settings: DEFAULT_SETTINGS, reloadSettings: async () => {} });
+
+export function SettingsProvider({ children }) {
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+
+  const reloadSettings = useCallback(async () => {
+    try {
+      const res = await api('/settings');
+      if (res?.settings) {
+        setSettings((prev) => ({ ...prev, ...res.settings }));
+      }
+    } catch {
+      // Keep safe defaults if offline
+    }
+  }, []);
+
+  useEffect(() => {
+    reloadSettings();
+  }, [reloadSettings]);
+
+  return (
+    <SettingsContext.Provider value={{ settings, reloadSettings }}>
+      {children}
+    </SettingsContext.Provider>
+  );
+}
+
+export function useSettings() {
+  return useContext(SettingsContext);
+}

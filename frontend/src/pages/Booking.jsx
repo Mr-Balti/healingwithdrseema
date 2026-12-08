@@ -4,6 +4,7 @@ import { therapistService } from '../services/therapistService.js';
 import { appointmentService } from '../services/appointmentService.js';
 import useAuth from '../hooks/useAuth.js';
 import useAsync from '../hooks/useAsync.js';
+import { useSettings } from '../context/SettingsContext.jsx';
 import Loader from '../components/common/Loader.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import Input from '../components/common/Input.jsx';
@@ -17,6 +18,7 @@ export default function Booking() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { settings } = useSettings();
 
   // Mode preselection if provided via query param
   const initialMode = searchParams.get('mode') || '';
@@ -131,7 +133,7 @@ const { data, loading, error, reload } = useAsync(async () => {
             <span className="badge badge-ok"><CheckCircle size={14} /> Official Consultation Desk</span>
           </div>
           <h1>Book Consultation with {therapist.professionalName}</h1>
-          <p>Select your mode, choose a slot, and lock your 10-minute reservation token.</p>
+          <p>Select your mode, choose a slot, and lock your {settings.reservationHoldMinutes || 10}-minute reservation token.</p>
         </div>
       </div>
 
@@ -179,9 +181,9 @@ const { data, loading, error, reload } = useAsync(async () => {
                   If you need to cancel your confirmed session, administrative deductions apply as per our policy:
                 </p>
                 <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.82rem', color: '#475569', lineHeight: 1.5 }}>
-                  <li><strong>24+ hours before session:</strong> 10% deduction (90% refund).</li>
-                  <li><strong>12 to 24 hours before session:</strong> 30% deduction (70% refund).</li>
-                  <li><strong>Less than 12 hours:</strong> 50% deduction (50% refund).</li>
+                  <li><strong>24+ hours before session:</strong> {settings.cancel24hDeductionPercent ?? 10}% deduction ({100 - (settings.cancel24hDeductionPercent ?? 10)}% refund).</li>
+                  <li><strong>12 to 24 hours before session:</strong> {settings.cancel12to24hDeductionPercent ?? 30}% deduction ({100 - (settings.cancel12to24hDeductionPercent ?? 30)}% refund).</li>
+                  <li><strong>Less than 12 hours:</strong> {settings.cancelUnder12hDeductionPercent ?? 50}% deduction ({100 - (settings.cancelUnder12hDeductionPercent ?? 50)}% refund).</li>
                 </ul>
               </div>
 

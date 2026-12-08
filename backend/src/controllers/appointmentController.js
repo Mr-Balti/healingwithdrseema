@@ -2,11 +2,13 @@ import Appointment from '../models/Appointment.js';
 import Availability from '../models/Availability.js';
 import Payment from '../models/Payment.js';
 import Therapist from '../models/Therapist.js';
+import Setting from '../models/Setting.js';
+import User from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { background, sha256, timingSafeEqualHex, DEFAULT_CLINIC_ADDRESS } from '../utils/helpers.js';
 import { reserveSlot, releaseExpiredReservations, releaseAppointmentSlot } from '../services/bookingService.js';
-import { notify } from '../services/notificationService.js';
+import { notify, sendAppointmentUpdateEmail } from '../services/notificationService.js';
 
 const THERAPIST_VISIBLE = ['confirmed', 'completed', 'no_show', 'cancelled_by_patient', 'cancelled_by_therapist'];
 const THERAPIST_FIELDS = 'professionalName profileImage clinicAddress isDemo';
@@ -156,6 +158,22 @@ export const setSessionDetails = asyncHandler(async (req, res) => {
   };
   await a.save();
   if (a.patientId) await background(() => notify(a.patientId, 'session_details', 'Session details were added to your appointment.'));
+  await background(async () => {
+    const patientUser = a.patientId ? await User.findById(a.patientId).select('name email').lean() : null;
+    const to = a.guestInfo?.email || patientUser?.email;
+    if (to) {
+      await sendAppointmentUpdateEmail({
+        to,
+        patientName: a.guestInfo?.name || patientUser?.name || 'Valued Patient',
+        ticketNumber: a.ticketNumber || String(a._id),
+        sessionType: a.sessionType,
+        startTime: a.startTime,
+        meetingLink: a.sessionDetails?.meetingLink,
+        status: a.bookingStatus,
+        note: a.sessionDetails?.instructions,
+      });
+    }
+  });
   res.json({ success: true, appointment: shape(a, isAdmin ? 'admin' : 'therapist', true) });
 });
 
@@ -183,9 +201,14 @@ export const cancelByPatient = asyncHandler(async (req, res) => {
   if (a.bookingStatus !== 'confirmed') throw new ApiError(400, 'This appointment cannot be cancelled.');
   if (a.startTime <= new Date()) throw new ApiError(400, 'This session has already started and can no longer be cancelled.');
 
-  // Clinic policy: 10% fee if 24h+ before, 30% if 12–24h, otherwise 50%.
+  // Clinic policy from Settings (default: 10% if 24h+, 30% if 12-24h, 50% under 12h)
+  const settings = await Setting.findOne().select('cancel24hDeductionPercent cancel12to24hDeductionPercent cancelUnder12hDeductionPercent').lean();
+  const d24 = settings?.cancel24hDeductionPercent ?? 10;
+  const d12 = settings?.cancel12to24hDeductionPercent ?? 30;
+  const dUnder = settings?.cancelUnder12hDeductionPercent ?? 50;
+
   const hoursLeft = (a.startTime - new Date()) / 3600000;
-  const deductionPercent = hoursLeft >= 24 ? 10 : hoursLeft >= 12 ? 30 : 50;
+  const deductionPercent = hoursLeft >= 24 ? d24 : hoursLeft >= 12 ? d12 : dUnder;
   const refundPercent = 100 - deductionPercent;
   const refundAmount = Math.round((a.amount * refundPercent) / 100);
 

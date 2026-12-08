@@ -1,6 +1,8 @@
 import { api } from './api.js';
 
 export const authService = {
+  sendSignupOtp: (body) => api('/auth/send-otp', { method: 'POST', body }),
+  verifySignupOtp: (body) => api('/auth/verify-otp', { method: 'POST', body }),
   register: (body) => api('/auth/register', { method: 'POST', body }),
   login: (body) => api('/auth/login', { method: 'POST', body }),
   googleLogin: (credential) => api('/auth/google', { method: 'POST', body: { credential } }),

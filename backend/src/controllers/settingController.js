@@ -1,39 +1,137 @@
 import Setting from '../models/Setting.js';
-import { asyncHandler } from '../utils/asyncHandler.js';
+import Therapist from '../models/Therapist.js';
 import AuditLog from '../models/AuditLog.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { resetMailTransport, sendTestEmail } from '../services/notificationService.js';
+import { ApiError } from '../utils/ApiError.js';
+import { env } from '../config/env.js';
 
-const FIELDS = 'easypaisaNumber easypaisaTitle jazzcashNumber jazzcashTitle raastIban raastTitle adminWhatsapp updatedAt';
+const PUBLIC_FIELDS = [
+  'easypaisaNumber', 'easypaisaTitle',
+  'jazzcashNumber', 'jazzcashTitle',
+  'raastIban', 'raastTitle', 'raastBankName',
+  'adminWhatsapp',
+  'clinicName', 'consultantName', 'consultantTitle',
+  'clinicAddress', 'clinicMapUrl', 'supportEmail', 'supportPhone',
+  'heroTitle', 'heroSubtitle',
+  'currency', 'onlineFee', 'clinicFee', 'sessionDurationMinutes',
+  'onlineEnabled', 'clinicEnabled', 'onlineLabel', 'clinicLabel',
+  'onlineDescription', 'clinicDescription',
+  'reservationHoldMinutes', 'minAdvanceBookingMinutes',
+  'cancel24hDeductionPercent', 'cancel12to24hDeductionPercent', 'cancelUnder12hDeductionPercent',
+  'services', 'faqs',
+  'updatedAt',
+].join(' ');
 
-// Tiny in-memory cache: this endpoint is hit by every checkout page. Cleared on every admin update.
 let cache = null;
 let cacheAt = 0;
-const TTL = 60_000;
+const TTL = 30_000;
 
-const load = async () => {
+export function clearSettingsCache() {
+  cache = null;
+  cacheAt = 0;
+}
+
+const loadPublic = async () => {
   if (cache && Date.now() - cacheAt < TTL) return cache;
-  let doc = await Setting.findOne().select(FIELDS).lean();
-  if (!doc) doc = (await Setting.create({})).toObject();
+  let doc = await Setting.findOne().select(PUBLIC_FIELDS).lean();
+  if (!doc) {
+    const created = await Setting.create({});
+    doc = await Setting.findById(created._id).select(PUBLIC_FIELDS).lean();
+  }
   cache = doc;
   cacheAt = Date.now();
   return doc;
 };
 
-// Public: patients need these account numbers to pay. Only the payment fields are returned.
+// Public: homepage, booking, checkout, footer, FAQ read these non-secret clinic settings.
 export const getSettings = asyncHandler(async (_req, res) => {
-  res.set('Cache-Control', 'public, max-age=30');
-  res.json({ success: true, settings: await load() });
+  res.set('Cache-Control', 'public, max-age=15');
+  res.json({ success: true, settings: await loadPublic() });
 });
 
-// Admin only (body is validated by settingsSchema → only known fields can be written).
+// Admin-only: includes masked SMTP status (never returns raw smtpPass).
+export const getAdminSettings = asyncHandler(async (_req, res) => {
+  let doc = await Setting.findOne().select('+smtpPass').lean();
+  if (!doc) doc = (await Setting.create({})).toObject();
+
+  const hasDbPass = Boolean(doc.smtpPass);
+  const hasEnvSmtp = Boolean(env.smtpHost && env.smtpUser && env.smtpPass);
+  const { smtpPass: _omit, ...safe } = doc;
+
+  res.json({
+    success: true,
+    settings: {
+      ...safe,
+      hasSmtpPass: hasDbPass,
+      envSmtpConfigured: hasEnvSmtp,
+      envSmtpUser: env.smtpUser ? env.smtpUser : '',
+      envSmtpHost: env.smtpHost ? env.smtpHost : '',
+    },
+  });
+});
+
+// Admin only (validated by settingsSchema)
 export const updateSettings = asyncHandler(async (req, res) => {
-  let settings = await Setting.findOne();
-  if (!settings) settings = new Setting(req.validated.body);
-  else settings.set(req.validated.body);
+  const payload = { ...req.validated.body };
+  // Never overwrite saved SMTP password with empty string unless explicitly clearing? Leave unchanged if blank.
+  if (payload.smtpPass === '') delete payload.smtpPass;
+
+  let settings = await Setting.findOne().select('+smtpPass');
+  if (!settings) settings = new Setting(payload);
+  else settings.set(payload);
   await settings.save();
-  cache = null;
+
+  clearSettingsCache();
+  resetMailTransport();
+
+  // Sync primary consultant's pricing / clinic address / name if admin updated them in Settings
+  const therapistSync = {};
+  if (payload.onlineFee !== undefined) therapistSync.onlineFee = payload.onlineFee;
+  if (payload.clinicFee !== undefined) therapistSync.clinicFee = payload.clinicFee;
+  if (payload.clinicAddress !== undefined) therapistSync.clinicAddress = payload.clinicAddress;
+  if (payload.consultantName !== undefined) therapistSync.professionalName = payload.consultantName;
+  if (Object.keys(therapistSync).length > 0) {
+    const primary = await Therapist.findOne({ verificationStatus: 'approved' }).sort({ createdAt: 1 });
+    if (primary) {
+      Object.assign(primary, therapistSync);
+      await primary.save();
+    }
+  }
+
   AuditLog.create({
-    actorId: req.user._id, actorRole: req.user.role, action: 'settings.update',
-    targetType: 'Setting', targetId: String(settings._id), metadata: { fields: Object.keys(req.validated.body) }, ipAddress: req.ip,
+    actorId: req.user._id,
+    actorRole: req.user.role,
+    action: 'settings.update',
+    targetType: 'Setting',
+    targetId: String(settings._id),
+    metadata: { fields: Object.keys(req.validated.body) },
+    ipAddress: req.ip,
   }).catch(() => {});
-  res.json({ success: true, message: 'Settings updated successfully!', settings });
+
+  const out = settings.toObject();
+  const hasSmtpPass = Boolean(out.smtpPass);
+  delete out.smtpPass;
+
+  res.json({
+    success: true,
+    message: 'Settings updated successfully!',
+    settings: { ...out, hasSmtpPass },
+  });
+});
+
+export const testEmailDelivery = asyncHandler(async (req, res) => {
+  const to = String(req.body?.to || req.user?.email || '').trim().toLowerCase();
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    throw new ApiError(400, 'Please enter a valid recipient email address for the test.');
+  }
+  const result = await sendTestEmail(to);
+  if (!result.ok) {
+    throw new ApiError(502, `Email test failed: ${result.error || 'Unknown SMTP error'}`);
+  }
+  res.json({
+    success: true,
+    message: `Test email sent successfully to ${to}!`,
+    messageId: result.messageId,
+  });
 });

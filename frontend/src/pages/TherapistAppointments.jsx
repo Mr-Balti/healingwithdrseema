@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { appointmentService } from '../services/appointmentService.js';
 import useAsync from '../hooks/useAsync.js';
+import { useToast, useConfirm } from '../context/UIContext.jsx';
 import Loader from '../components/common/Loader.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
@@ -11,6 +12,8 @@ import { statusLabel, statusTone } from '../utils/roles.js';
 
 export default function TherapistAppointments() {
   const { data, loading, error, reload } = useAsync(() => appointmentService.forTherapist(), []);
+  const toast = useToast();
+  const confirm = useConfirm();
   const [msg, setMsg] = useState({ error: '', ok: '' });
   const [edit, setEdit] = useState(null); // { id, meetingLink, instructions }
 
@@ -18,8 +21,8 @@ export default function TherapistAppointments() {
   if (error) return <ErrorMessage>{error}</ErrorMessage>;
 
   const act = async (fn, okText) => {
-    try { await fn(); setMsg({ error: '', ok: okText }); reload(); }
-    catch (err) { setMsg({ error: err.message, ok: '' }); }
+    try { await fn(); setMsg({ error: '', ok: okText }); toast.success(okText); reload(); }
+    catch (err) { setMsg({ error: err.message, ok: '' }); toast.error(err.message); }
   };
 
   const saveSession = (e) => {
@@ -57,7 +60,21 @@ export default function TherapistAppointments() {
                     <Button size="sm" variant="ghost" onClick={() => act(() => appointmentService.setStatus(a._id, 'no_show'), 'Marked as no show.')}>No show</Button>
                   </>
                 ) : (
-                  <Button size="sm" variant="ghost" onClick={() => window.confirm('Cancel this appointment? The patient will be offered a full refund.') && act(() => appointmentService.setStatus(a._id, 'cancelled_by_therapist'), 'Appointment cancelled.')}>Cancel</Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: 'Cancel Appointment?',
+                        message: 'Cancel this appointment? The patient will be offered a full refund.',
+                        confirmText: 'Yes, Cancel',
+                        tone: 'danger',
+                      });
+                      if (ok) act(() => appointmentService.setStatus(a._id, 'cancelled_by_therapist'), 'Appointment cancelled.');
+                    }}
+                  >
+                    Cancel
+                  </Button>
                 )}
               </div>
             )}

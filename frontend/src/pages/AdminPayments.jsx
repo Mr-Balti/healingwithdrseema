@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { adminService } from '../services/adminService.js';
 import useAsync from '../hooks/useAsync.js';
+import { useToast, useConfirm } from '../context/UIContext.jsx';
 import Loader from '../components/common/Loader.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
@@ -11,6 +12,8 @@ import { formatCurrency } from '../utils/formatCurrency.js';
 export default function AdminPayments() {
   const pay = useAsync(() => adminService.payments({}), []);
   const ref = useAsync(() => adminService.refunds({}), []);
+  const toast = useToast();
+  const confirm = useConfirm();
   const [msg, setMsg] = useState({ error: '', ok: '' });
   const [paymentActionLoading, setPaymentActionLoading] = useState(null);
   const [refundFiles, setRefundFiles] = useState({});
@@ -20,17 +23,25 @@ export default function AdminPayments() {
 
   const handleRefundAction = async (p, decision) => {
     if (decision === 'approve' && !refundFiles[p._id]) {
-      setMsg({ error: 'Please attach the refund payment slip before approving.', ok: '' });
+      const errMsg = 'Please attach the refund payment slip before approving.';
+      setMsg({ error: errMsg, ok: '' });
+      toast.error(errMsg);
       return;
     }
 
     const refundVal = p.displayRefundAmount ?? p.refundAmount ?? p.amount;
-    if (!window.confirm(`${decision === 'approve' ? 'Approve and process' : 'Reject'} this refund of ${formatCurrency(refundVal, p.currency)}?`)) return;
-    
+    const ok = await confirm({
+      title: decision === 'approve' ? 'Approve & Process Refund?' : 'Reject Refund Request?',
+      message: `${decision === 'approve' ? 'Approve and process' : 'Reject'} this refund of ${formatCurrency(refundVal, p.currency)}?`,
+      confirmText: decision === 'approve' ? 'Approve Refund' : 'Reject Refund',
+      tone: decision === 'approve' ? 'primary' : 'danger',
+    });
+    if (!ok) return;
+
     try {
       setRefundLoading(p._id);
       setMsg({ error: '', ok: '' });
-      
+
       if (decision === 'approve') {
         const formData = new FormData();
         formData.append('decision', decision);
@@ -40,12 +51,15 @@ export default function AdminPayments() {
       } else {
         await adminService.decideRefund(p._id, decision);
       }
-      
-      setMsg({ error: '', ok: `Refund ${decision}d successfully with slip!` });
+
+      const okText = decision === 'approve' ? 'Refund approved and slip uploaded!' : 'Refund request rejected.';
+      setMsg({ error: '', ok: okText });
+      toast.success(okText);
       ref.reload();
       pay.reload();
     } catch (err) {
-      setMsg({ error: err.message || 'Failed to process refund action.' });
+      setMsg({ error: err.message || 'Failed to process refund action.', ok: '' });
+      toast.error(err.message || 'Failed to process refund action.');
     } finally {
       setRefundLoading(null);
     }
@@ -53,18 +67,31 @@ export default function AdminPayments() {
 
   const decidePayment = async (p, decision) => {
     const actionLabel = decision === 'approve' ? 'Approve & Confirm' : 'Reject';
-    if (!window.confirm(`${actionLabel} this payment of ${formatCurrency(p.amount, p.currency)}?`)) return;
+    const ok = await confirm({
+      title: decision === 'approve' ? 'Approve Payment & Confirm Appointment?' : 'Reject Payment?',
+      message: `${actionLabel} this payment of ${formatCurrency(p.amount, p.currency)}?`,
+      confirmText: actionLabel,
+      tone: decision === 'approve' ? 'primary' : 'danger',
+    });
+    if (!ok) return;
     try {
       setPaymentActionLoading(p._id);
-      await adminService.decidePayment(p._id, decision);
-      setMsg({
-        error: '',
-        ok: `Payment ${decision === 'approve' ? 'approved and appointment confirmed' : 'rejected and slot released'} successfully!`,
-      });
+      const res = await adminService.decidePayment(p._id, decision);
+      let okText = decision === 'approve'
+        ? 'Payment approved and appointment confirmed!'
+        : 'Payment rejected and slot released.';
+      if (decision === 'approve' && res?.emailStatus) {
+        okText += res.emailStatus.sent
+          ? ` Confirmation email sent to ${res.emailStatus.to || 'patient'}.`
+          : ` (Email note: ${res.emailStatus.error || 'could not send'})`;
+      }
+      setMsg({ error: '', ok: okText });
+      toast.success(okText);
       pay.reload();
       ref.reload();
     } catch (err) {
       setMsg({ error: err.message, ok: '' });
+      toast.error(err.message);
     } finally {
       setPaymentActionLoading(null);
     }

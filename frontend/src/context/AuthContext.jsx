@@ -16,14 +16,12 @@ export function AuthProvider({ children }) {
       .catch((err) => {
         if (!alive) return;
         setUser(null);
-        // Only discard the saved token when the server says it is invalid (not on a network blip).
         if (err.status === 401 || err.status === 403) tokenStore.clear();
       })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, []);
 
-  // Every sign-in path ends here: remember the token, publish the user.
   const finishSignIn = useCallback((r) => {
     if (r.token) tokenStore.set(r.token);
     setUser(r.user);
@@ -31,6 +29,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (data) => finishSignIn(await authService.login(data)), [finishSignIn]);
+  const sendSignupOtp = useCallback(async (data) => authService.sendSignupOtp(data), []);
+  const verifySignupOtp = useCallback(async (data) => finishSignIn(await authService.verifySignupOtp(data)), [finishSignIn]);
   const register = useCallback(async (data) => finishSignIn(await authService.register(data)), [finishSignIn]);
   const googleLogin = useCallback(async (credential) => finishSignIn(await authService.googleLogin(credential)), [finishSignIn]);
   const appleLogin = useCallback(async (data) => finishSignIn(await authService.appleLogin(data)), [finishSignIn]);
@@ -45,8 +45,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, setUser, loading, login, register, googleLogin, appleLogin, logout }),
-    [user, loading, login, register, googleLogin, appleLogin, logout]
+    () => ({ user, setUser, loading, login, sendSignupOtp, verifySignupOtp, register, googleLogin, appleLogin, logout }),
+    [user, loading, login, sendSignupOtp, verifySignupOtp, register, googleLogin, appleLogin, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

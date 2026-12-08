@@ -29,6 +29,8 @@ import AdminAppointments from '../pages/AdminAppointments.jsx';
 import AdminPayments from '../pages/AdminPayments.jsx';
 import AdminUsers from '../pages/AdminUsers.jsx';
 import AdminAuditLogs from '../pages/AdminAuditLogs.jsx';
+import AdminSchedule from '../pages/AdminSchedule.jsx';
+import AdminSettings from '../pages/AdminSettings.jsx';
 import NotFound from '../pages/NotFound.jsx';
 
 
@@ -85,10 +87,12 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute roles={['admin']} />}>
         <Route path="admin" element={<DashboardLayout />}>
           <Route index element={<AdminDashboard />} />
+          <Route path="schedule" element={<AdminSchedule />} />
           <Route path="therapists" element={<AdminTherapists />} />
           <Route path="appointments" element={<AdminAppointments />} />
           <Route path="payments" element={<AdminPayments />} />
           <Route path="users" element={<AdminUsers />} />
+          <Route path="settings" element={<AdminSettings />} />
           <Route path="audit" element={<AdminAuditLogs />} />
         </Route>
       </Route>

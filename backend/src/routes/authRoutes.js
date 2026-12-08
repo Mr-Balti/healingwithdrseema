@@ -2,14 +2,19 @@ import { Router } from 'express';
 import { validate } from '../middleware/validateRequest.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { authLimiter, loginAccountLimiter } from '../middleware/rateLimiters.js';
-import { registerSchema, loginSchema, forgotSchema, resetSchema, profileSchema } from '../validators/authValidators.js';
 import {
-  register, login, logout, me, updateProfile,
+  sendOtpSchema, verifyOtpSchema, registerSchema,
+  loginSchema, forgotSchema, resetSchema, profileSchema,
+} from '../validators/authValidators.js';
+import {
+  sendSignupOtp, verifySignupOtp, register, login, logout, me, updateProfile,
   forgotPassword, resetPassword, socialLogin, googleLogin, appleAuth,
 } from '../controllers/authController.js';
 
 const router = Router();
 
+router.post('/send-otp', authLimiter, validate(sendOtpSchema), sendSignupOtp);
+router.post('/verify-otp', authLimiter, validate(verifyOtpSchema), verifySignupOtp);
 router.post('/register', authLimiter, validate(registerSchema), register);
 router.post('/login', authLimiter, validate(loginSchema), loginAccountLimiter, login);
 router.post('/google', authLimiter, googleLogin);

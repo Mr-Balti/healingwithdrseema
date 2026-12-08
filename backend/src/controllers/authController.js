@@ -1,15 +1,26 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+import dns from 'dns/promises';
 import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
 import appleSignin from 'apple-signin-auth';
 import User from '../models/User.js';
+import PendingRegistration from '../models/PendingRegistration.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { sendPasswordResetEmail } from '../services/notificationService.js';
+import { sendPasswordResetEmail, sendSignupOtpEmail } from '../services/notificationService.js';
 
 const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const OTP_RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds
+const OTP_MAX_ATTEMPTS = 5;
+
+const BLOCKED_EMAIL_DOMAINS = new Set([
+  'example.com', 'example.org', 'example.net', 'test.com', 'fake.com', 'invalid.com',
+  'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com', 'yopmail.com',
+  'trashmail.com', 'throwawaymail.com', 'sharklasers.com', 'dispostable.com',
+]);
 
 const cookieOptions = () => ({
   httpOnly: true,
@@ -40,6 +51,29 @@ const respond = (res, user, status = 200) => {
   res.status(status).json({ success: true, token, user: user.toSafe() });
 };
 
+/** Checks that the email domain is not disposable and actually has mail (MX) DNS records. */
+async function assertDeliverableEmailDomain(email) {
+  const domain = String(email).split('@')[1]?.toLowerCase() || '';
+  if (!domain || !domain.includes('.') || BLOCKED_EMAIL_DOMAINS.has(domain)) {
+    throw new ApiError(400, 'Please enter a real, active personal email address (disposable or test domains are not allowed).');
+  }
+  try {
+    const mx = await Promise.race([
+      dns.resolveMx(domain),
+      new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'ETIMEOUT' })), 3500)),
+    ]);
+    if (!Array.isArray(mx) || mx.length === 0) {
+      throw new ApiError(400, 'This email domain does not exist or cannot receive emails. Please enter a valid email address.');
+    }
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (['ENOTFOUND', 'ENODATA', 'ENXDOMAIN', 'ESERVFAIL'].includes(err?.code)) {
+      throw new ApiError(400, 'This email domain does not exist. Please check your spelling and enter a valid email address.');
+    }
+    // Transient DNS timeout (e.g. offline/firewall) — fall back to actual SMTP verification
+  }
+}
+
 /** Find-or-create for a provider that ALREADY proved ownership of a verified email. */
 async function loginVerifiedSocial({ provider, providerId, email, name }) {
   let user = await User.findOne({ email });
@@ -57,9 +91,6 @@ async function loginVerifiedSocial({ provider, providerId, email, name }) {
   }
   if (user.accountStatus !== 'active') throw new ApiError(403, 'This account is not active. Please contact support.');
   if (!user.emailVerified) {
-    // Pre-hijack defence: a local account that never verified this email may have been created by
-    // someone else. The real owner has now proven ownership, so drop any password set before that
-    // and sign out every older session. (They can set a new password via "Forgot password".)
     await User.updateOne(
       { _id: user._id },
       { $unset: { passwordHash: 1, resetTokenHash: 1, resetTokenExpires: 1 }, $inc: { tokenVersion: 1 }, $set: { emailVerified: true } }
@@ -73,25 +104,124 @@ async function loginVerifiedSocial({ provider, providerId, email, name }) {
   return user;
 }
 
-// ── Register / login ─────────────────────────────────────────────────────────
-export const register = asyncHandler(async (req, res) => {
+// ── Signup Email OTP Verification ────────────────────────────────────────────
+
+export const sendSignupOtp = asyncHandler(async (req, res) => {
   const { name, email, phone, password } = req.validated.body;
-  if (await User.exists({ email })) throw new ApiError(409, 'An account with this email already exists.');
+
+  if (await User.exists({ email })) {
+    throw new ApiError(409, 'An account with this email already exists. Please log in instead.');
+  }
+
+  await assertDeliverableEmailDomain(email);
+
+  const existingPending = await PendingRegistration.findOne({ email });
+  if (existingPending && existingPending.lastSentAt && Date.now() - existingPending.lastSentAt.getTime() < OTP_RESEND_COOLDOWN_MS) {
+    const waitSec = Math.ceil((OTP_RESEND_COOLDOWN_MS - (Date.now() - existingPending.lastSentAt.getTime())) / 1000);
+    throw new ApiError(429, `Please wait ${waitSec} seconds before requesting another verification code.`);
+  }
+
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const passwordHash = await bcrypt.hash(password, 12);
+  const otpHash = sha256(otp);
+  const now = new Date();
+  const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+
+  await PendingRegistration.findOneAndUpdate(
+    { email },
+    {
+      $set: {
+        name: cleanName(name),
+        email,
+        phone: String(phone).trim(),
+        passwordHash,
+        otpHash,
+        attempts: 0,
+        lastSentAt: now,
+        expiresAt,
+      },
+      $inc: { resendCount: 1 },
+    },
+    { upsert: true, new: true }
+  );
+
+  const mailResult = await sendSignupOtpEmail(email, name, otp);
+  if (!mailResult.ok) {
+    await PendingRegistration.deleteOne({ email });
+    if (mailResult.fallback) {
+      throw new ApiError(503, 'Email verification service is currently unavailable. Please configure SMTP settings in Admin or contact support.');
+    }
+    throw new ApiError(400, 'Could not deliver verification code to this email address. Please ensure the email exists and is spelled correctly.');
+  }
+
+  res.json({
+    success: true,
+    message: `A 6-digit verification code has been sent to ${email}.`,
+    expiresInSeconds: Math.floor(OTP_TTL_MS / 1000),
+    resendCooldownSeconds: Math.floor(OTP_RESEND_COOLDOWN_MS / 1000),
+  });
+});
+
+async function completeVerifiedRegistration(email, otp) {
+  if (await User.exists({ email })) {
+    await PendingRegistration.deleteOne({ email });
+    throw new ApiError(409, 'An account with this email already exists.');
+  }
+
+  const pending = await PendingRegistration.findOne({ email });
+  if (!pending) {
+    throw new ApiError(400, 'No active verification request found for this email. Please request a new code.');
+  }
+  if (pending.expiresAt <= new Date()) {
+    await PendingRegistration.deleteOne({ _id: pending._id });
+    throw new ApiError(400, 'Verification code has expired. Please request a new code.');
+  }
+  if (pending.attempts >= OTP_MAX_ATTEMPTS) {
+    await PendingRegistration.deleteOne({ _id: pending._id });
+    throw new ApiError(429, 'Too many incorrect code attempts. Please request a new verification code.');
+  }
+
+  if (sha256(String(otp).trim()) !== pending.otpHash) {
+    await PendingRegistration.updateOne({ _id: pending._id }, { $inc: { attempts: 1 } });
+    const left = OTP_MAX_ATTEMPTS - (pending.attempts + 1);
+    throw new ApiError(
+      400,
+      left > 0
+        ? `Invalid verification code. ${left} attempt${left === 1 ? '' : 's'} remaining.`
+        : 'Invalid verification code. Please request a new code.'
+    );
+  }
+
   const user = await User.create({
-    name,
-    email,
-    phone,
-    passwordHash: await bcrypt.hash(password, 12),
+    name: pending.name,
+    email: pending.email,
+    phone: pending.phone,
+    passwordHash: pending.passwordHash,
     role: 'patient', // public registration is strictly for patients
+    emailVerified: true,
     accountStatus: 'active',
   });
+
+  await PendingRegistration.deleteOne({ _id: pending._id });
+  return user;
+}
+
+export const verifySignupOtp = asyncHandler(async (req, res) => {
+  const { email, otp } = req.validated.body;
+  const user = await completeVerifiedRegistration(email, otp);
+  respond(res, user, 201);
+});
+
+// ── Register / login ─────────────────────────────────────────────────────────
+export const register = asyncHandler(async (req, res) => {
+  const { email, otp } = req.validated.body;
+  const user = await completeVerifiedRegistration(email, otp);
   respond(res, user, 201);
 });
 
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.validated.body;
   const user = await User.findOne({ email }).select('+passwordHash');
-  // Always run bcrypt (even for unknown users / social-only accounts) to keep timing uniform.
   const ok = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
   if (!user || !user.passwordHash || !ok) throw new ApiError(401, 'Incorrect email or password.');
   if (user.accountStatus !== 'active') throw new ApiError(403, 'This account is not active. Please contact support.');
@@ -99,9 +229,6 @@ export const login = asyncHandler(async (req, res) => {
 });
 
 // ── Google ───────────────────────────────────────────────────────────────────
-// The frontend's custom "Continue with Google" button (useGoogleLogin) yields an ACCESS token;
-// Google's <GoogleLogin/> button yields an ID token. Both are verified against OUR client id,
-// so a token Google issued to some other app can never be replayed here.
 let googleClient = null;
 const isJwt = (t) => /^[\w-]+\.[\w-]+\.[\w-]+$/.test(t);
 
@@ -112,7 +239,6 @@ async function verifyGoogleToken(token) {
     const p = ticket.getPayload();
     return { sub: p.sub, email: p.email, emailVerified: p.email_verified === true, name: p.name || p.given_name };
   }
-  // Access token: ask Google who it was issued to and for whom.
   const signal = AbortSignal.timeout(6000);
   const info = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`, { signal });
   if (!info.ok) throw new Error('tokeninfo rejected token');
@@ -161,7 +287,7 @@ export const appleAuth = asyncHandler(async (req, res) => {
 
   let apple;
   try {
-    apple = await appleSignin.verifyIdToken(idToken, { audience: env.appleClientId }); // expiry IS enforced
+    apple = await appleSignin.verifyIdToken(idToken, { audience: env.appleClientId });
   } catch {
     throw new ApiError(401, 'Invalid or expired Apple token.');
   }
@@ -177,8 +303,6 @@ export const appleAuth = asyncHandler(async (req, res) => {
   respond(res, user);
 });
 
-// The old endpoint trusted an email address sent by the browser (anyone could log in as anyone,
-// including the admin). It is permanently disabled; use /auth/google or /auth/apple.
 export const socialLogin = (_req, res) => {
   res.status(410).json({ success: false, message: 'This sign-in method is no longer available.' });
 };
@@ -194,7 +318,7 @@ export const me = asyncHandler(async (req, res) => {
 });
 
 export const updateProfile = asyncHandler(async (req, res) => {
-  Object.assign(req.user, req.validated.body); // schema only allows name and phone
+  Object.assign(req.user, req.validated.body);
   await req.user.save();
   res.json({ success: true, user: req.user.toSafe() });
 });
@@ -210,8 +334,6 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     await user.save();
     const sending = sendPasswordResetEmail(user.email, `${env.clientUrl.replace(/\/$/, '')}/reset-password?token=${token}`)
       .catch((e) => console.error('[auth] reset email failed:', e.message));
-    // Don't make real accounts slower than unknown ones (user-enumeration timing),
-    // except on serverless where work must finish before the response is sent.
     if (process.env.VERCEL) await sending;
   }
   res.json({ success: true, message: 'If that email is registered, a reset link has been sent.' });
@@ -227,7 +349,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   user.passwordHash = await bcrypt.hash(password, 12);
   user.resetTokenHash = undefined;
   user.resetTokenExpires = undefined;
-  user.tokenVersion = (user.tokenVersion || 0) + 1; // signs the user out everywhere
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
   res.json({ success: true, message: 'Password updated. You can log in now.' });
 });

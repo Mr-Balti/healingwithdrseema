@@ -1,19 +1,47 @@
+import { useSettings } from '../../context/SettingsContext.jsx';
+
 export const FAQS = [
-  ['How do I book a consultation with Dr. Seema?', 'Choose your preferred mode (Online Video Call or In-Clinic visit at F-8 Markaz, Islamabad), select an open slot from the calendar, enter your contact details, and complete payment. You can book as a registered patient or directly as a guest without creating an account.'],
-  ['How does the 10-minute slot hold work?', 'When you select an open slot, our system generates an exclusive 10-minute reservation token (`HLD-...`) that locks the slot. No one else can book this time while you review your details and pay.'],
-  ['How does the  WhatsApp confirmation work?', 'When booking, ensure the WhatsApp checkbox is selected. As soon as your payment is verified, your official Consultation details are dispatched to WhatsApp and email.'],
-  ['What payment methods are supported?', 'We accept Credit/Debit Cards (Visa, Mastercard, PayPak) and Pakistan Mobile Wallets including JazzCash, EasyPaisa, and Raast Instant Transfer.'],
-  ['What is the cancellation and late arrival policy?', 'You can reschedule or receive full credit up to 24 hours prior. Cancellations within 24 hours incur a 25% administrative fee. For clinic sessions, please arrive 10 minutes early. Late arrivals exceeding 15 minutes may result in adjusted session length.'],
-  ['Are sessions confidential?', 'Yes. All consultations and records with Dr. Seema are conducted under strict clinical and psychological confidentiality.'],
+  {
+    question: 'How do I book a consultation with Dr. Seema?',
+    answer: 'Choose your preferred mode (Online Video Call or In-Clinic visit), select an open date and time from the dropdowns, enter your contact details, and upload your payment slip. You can book as a registered patient or directly as a guest.',
+  },
+  {
+    question: 'How does the slot hold work?',
+    answer: 'When you select an open slot, our system generates an exclusive reservation token (`HLD-...`) that locks the slot so no one else can book it while you transfer and upload your receipt.',
+  },
+  {
+    question: 'How do email and WhatsApp confirmations work?',
+    answer: 'As soon as your payment is verified by the clinic administration, your official Appointment Slip and confirmation email (with your meeting link or clinic map directions) are sent automatically.',
+  },
+  {
+    question: 'What payment methods are supported?',
+    answer: 'We accept EasyPaisa, JazzCash, and Raast / Bank Instant Transfers directly on the checkout page.',
+  },
+  {
+    question: 'What is the cancellation and late arrival policy?',
+    answer: 'Cancellations 24+ hours prior qualify for a 90% refund (10% fee); 12–24 hours prior receive 70%; within 12 hours receive 50%. For clinic sessions, please arrive 10 minutes early.',
+  },
+  {
+    question: 'Are sessions confidential?',
+    answer: 'Yes. All consultations and records are conducted under strict clinical and psychological confidentiality.',
+  },
 ];
 
 export default function FAQ() {
+  const { settings } = useSettings();
+  const list = settings.faqs?.length ? settings.faqs : FAQS;
+
   return (
     <section className="section section-white" aria-labelledby="faq-title">
       <div className="container prose">
         <h2 id="faq-title">Frequently asked questions</h2>
         <div className="faq">
-          {FAQS.map(([q, a]) => (<details key={q}><summary>{q}</summary><p>{a}</p></details>))}
+          {list.map((item) => (
+            <details key={item.question}>
+              <summary>{item.question}</summary>
+              <p>{item.answer}</p>
+            </details>
+          ))}
         </div>
       </div>
     </section>

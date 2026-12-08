@@ -3,12 +3,12 @@ import Appointment from '../models/Appointment.js';
 import Availability from '../models/Availability.js';
 import Therapist from '../models/Therapist.js';
 import Payment from '../models/Payment.js';
+import Setting from '../models/Setting.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { randomTicket, sha256 } from '../utils/helpers.js';
 
 const MAX_PENDING_PER_PATIENT = 3;
-const HOLD_MS = 10 * 60 * 1000; // slot is held for 10 minutes while the patient pays
 
 let lastRelease = 0;
 
@@ -33,7 +33,6 @@ export async function releaseExpiredReservations({ force = false } = {}) {
     { _id: { $in: ids }, bookingStatus: 'pending_payment', reservationExpiresAt: { $lte: cutoff } },
     { $set: { bookingStatus: 'expired', paymentStatus: 'failed' }, $unset: { slotLock: 1 } }
   );
-  // Only the ones that REALLY flipped to expired (another request may have confirmed one meanwhile).
   const expired = await Appointment.find({ _id: { $in: ids }, bookingStatus: 'expired' })
     .select('_id availabilityReference').lean();
   if (!expired.length) return 0;
@@ -51,8 +50,11 @@ export async function releaseExpiredReservations({ force = false } = {}) {
   return expired.length;
 }
 
-export function feeFor(therapist, sessionType) {
-  return sessionType === 'online' ? therapist.onlineFee : therapist.clinicFee;
+export function feeFor(therapist, sessionType, settings = null) {
+  if (sessionType === 'online') {
+    return therapist.onlineFee > 0 ? therapist.onlineFee : (settings?.onlineFee || 0);
+  }
+  return therapist.clinicFee > 0 ? therapist.clinicFee : (settings?.clinicFee || 0);
 }
 
 /** A ticket nobody else has (unique index is the final guard; this avoids most retries). */
@@ -76,11 +78,24 @@ export async function reserveSlot({ patient, availabilityId, sessionType, guestI
 
   await releaseExpiredReservations({ force: true });
 
-  const slot = await Availability.findById(availabilityId).lean();
+  const [slot, settings] = await Promise.all([
+    Availability.findById(availabilityId).lean(),
+    Setting.findOne().select('onlineEnabled clinicEnabled onlineFee clinicFee currency reservationHoldMinutes minAdvanceBookingMinutes clinicAddress').lean(),
+  ]);
+
   if (!slot) throw new ApiError(404, 'That time slot does not exist.');
   if (slot.startTime <= new Date()) throw new ApiError(400, 'That time slot has already passed.');
-  if (slot.startTime <= new Date(Date.now() + 30 * 60 * 1000)) {
-    throw new ApiError(400, 'Booking for this session closes 30 minutes prior to the start time.');
+
+  const minAdvanceMins = settings?.minAdvanceBookingMinutes ?? 30;
+  if (minAdvanceMins > 0 && slot.startTime <= new Date(Date.now() + minAdvanceMins * 60 * 1000)) {
+    throw new ApiError(400, `Booking for this session closes ${minAdvanceMins} minutes prior to the start time.`);
+  }
+
+  if (sessionType === 'online' && settings?.onlineEnabled === false) {
+    throw new ApiError(400, 'Online consultations are currently paused by the clinic.');
+  }
+  if (sessionType === 'clinic' && settings?.clinicEnabled === false) {
+    throw new ApiError(400, 'In-clinic visits are currently paused by the clinic.');
   }
 
   const therapist = await Therapist.findById(slot.therapistId).lean();
@@ -89,10 +104,11 @@ export async function reserveSlot({ patient, availabilityId, sessionType, guestI
   if (slot.sessionType !== 'both' && slot.sessionType !== sessionType) {
     throw new ApiError(400, `This slot is only available for ${slot.sessionType} sessions.`);
   }
-  // The price ALWAYS comes from the database, never from the browser.
-  const amount = feeFor(therapist, sessionType);
+
+  const amount = feeFor(therapist, sessionType, settings);
   if (!amount || amount <= 0) throw new ApiError(400, `This consultant does not offer ${sessionType} sessions.`);
-  if (sessionType === 'clinic' && !therapist.clinicAddress) throw new ApiError(400, 'Clinic address is not available.');
+  const resolvedAddress = therapist.clinicAddress || settings?.clinicAddress;
+  if (sessionType === 'clinic' && !resolvedAddress) throw new ApiError(400, 'Clinic address is not available.');
 
   if (patient) {
     const pending = await Appointment.countDocuments({ patientId: patient._id, bookingStatus: 'pending_payment' });
@@ -105,6 +121,9 @@ export async function reserveSlot({ patient, availabilityId, sessionType, guestI
     { new: true }
   );
   if (!locked) throw new ApiError(409, 'Sorry, this slot was just taken. Please choose another time.');
+
+  const holdMinutes = settings?.reservationHoldMinutes ?? 10;
+  const holdMs = holdMinutes * 60 * 1000;
 
   const accessKey = isGuest ? crypto.randomBytes(24).toString('hex') : undefined;
   const base = {
@@ -131,14 +150,14 @@ export async function reserveSlot({ patient, availabilityId, sessionType, guestI
     startTime: slot.startTime,
     endTime: slot.endTime,
     amount,
-    currency: env.currency || 'PKR',
+    currency: settings?.currency || env.currency || 'PKR',
     bookingStatus: 'pending_payment',
     paymentStatus: 'pending',
     reservationToken: `HLD-${crypto.randomBytes(6).toString('hex').toUpperCase()}`,
     accessKeyHash: accessKey ? sha256(accessKey) : undefined,
     whatsappNotificationRequested: Boolean(whatsappNotificationRequested),
     notes: notes || '',
-    reservationExpiresAt: new Date(Date.now() + HOLD_MS),
+    reservationExpiresAt: new Date(Date.now() + holdMs),
     slotLock: slot._id,
   };
 
@@ -148,7 +167,6 @@ export async function reserveSlot({ patient, availabilityId, sessionType, guestI
         const appointment = await Appointment.create({ ...base, ticketNumber: await newTicketNumber() });
         return { appointment, accessKey };
       } catch (err) {
-        // Ticket collision → retry with a new ticket. Anything else (e.g. slotLock) → give up.
         if (err.code === 11000 && err.keyPattern?.ticketNumber && attempt < 3) continue;
         throw err;
       }
