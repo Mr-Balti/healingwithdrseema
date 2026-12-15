@@ -335,3 +335,18 @@ footer { background: #121B22 !important; }
   .logo-sub { font-size: .54rem; letter-spacing: .1em; }
   .logo-mark { width: 40px; height: 40px; }
 }
+
+/* Primary button must stay midnight with white text in every state
+   (nav-link hover was washing it out to pale sand). */
+.btn-primary, .nav-links .btn-primary, a.btn-primary {
+  background: #16232E; color: #fff;
+}
+.btn-primary:hover, .nav-links .btn-primary:hover, a.btn-primary:hover,
+.btn-primary:focus-visible, .nav-links .btn-primary:focus-visible {
+  background: #223544; color: #fff;
+}
+.nav-links a:not(.btn):hover { background: transparent; }
+a { color: #16232E; }
+a:hover { color: #8C6F3E; }
+.btn-secondary, a.btn-secondary { color: #16232E; }
+.btn-secondary:hover, a.btn-secondary:hover { color: #16232E; background: #fff; }
