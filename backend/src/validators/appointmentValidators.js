@@ -247,7 +247,10 @@ export const settingsSchema = z.object({
   smtpUser: z.string().trim().max(160).optional(),
   smtpPass: z.string().max(200).optional(),
   smtpFrom: z.string().trim().max(200).optional(),
-  brevoApiKey: z.string().trim().max(200).optional(),
+  brevoApiKey: z.string().trim().max(200)
+    .refine((v) => v === '' || v.startsWith('xkeysib-'),
+      'This does not look like a Brevo API key. It must start with "xkeysib-" (Brevo → Settings → SMTP & API → API Keys). Do not paste the SMTP key (xsmtpsib-).')
+    .optional(),
   notifyAdminEmail: z.string().trim().max(160).optional(),
   sendAdminBookingCopy: z.boolean().optional(),
 }).strict();
