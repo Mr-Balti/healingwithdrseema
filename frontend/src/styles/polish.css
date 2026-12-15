@@ -303,3 +303,35 @@ footer { background: #121B22 !important; }
 .logo-mark img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.12); mix-blend-mode: normal; filter: none; }
 .app-loader-logo img { border-radius: 50%; object-fit: cover; border: 1px solid rgba(180,146,90,.55); }
 .dash-topbar-brand img { border-radius: 50%; object-fit: cover; border: 1px solid rgba(180,146,90,.55); }
+
+/* Header brand must never truncate */
+.navbar .container { max-width: 1280px; }
+.navbar-inner { gap: 1.5rem; }
+.logo { flex-shrink: 0; }
+.logo-text { min-width: max-content; }
+.logo-name, .logo-sub { overflow: visible; text-overflow: clip; white-space: nowrap; }
+.logo-name { font-size: 1.22rem; }
+.logo-sub { font-size: .62rem; }
+.logo-mark { width: 46px; height: 46px; flex-shrink: 0; }
+.nav-links { gap: .15rem; }
+.nav-links a:not(.btn), .nav-track { padding: .5rem .62rem; font-size: .97rem; }
+.nav-links .btn { padding: .62rem 1.15rem; margin-left: .5rem; }
+@media (max-width: 1180px) {
+  .nav-toggle { display: inline-flex; align-items: center; }
+  .nav-links {
+    display: none; position: absolute; top: 100%; left: 0; right: 0;
+    max-height: calc(100dvh - 80px); overflow-y: auto;
+    flex-direction: column; align-items: stretch;
+    background: #F8F6F1; border-bottom: 1px solid #E5E0D5;
+    padding: .75rem 1.25rem 1rem; gap: .25rem;
+    box-shadow: 0 16px 32px rgba(22,35,46,.10);
+  }
+  .nav-links.open { display: flex; }
+  .nav-links a:not(.btn), .nav-track { padding: .75rem .6rem; font-size: 1rem; }
+  .nav-links .btn { margin: .5rem 0 0; justify-content: center; }
+}
+@media (max-width: 420px) {
+  .logo-name { font-size: 1.05rem; }
+  .logo-sub { font-size: .54rem; letter-spacing: .1em; }
+  .logo-mark { width: 40px; height: 40px; }
+}
