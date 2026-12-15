@@ -118,7 +118,7 @@ export default function AdminPayments() {
       <ErrorMessage tone="ok">{msg.ok}</ErrorMessage>
 
       <h2>Refund Requests</h2>
-      {ref.loading ? <Loader /> : ref.error ? <ErrorMessage>{ref.error}</ErrorMessage> : !ref.data.items.length ? <EmptyState title="No refund requests" /> : (
+      {ref.loading ? <Loader /> : ref.error ? <ErrorMessage>{ref.error}</ErrorMessage> : !ref.data.items.length ? <EmptyState title="No refund requests" text="When a patient asks for a refund, it will appear here." /> : (
         <div className="list">{ref.data.items.map((p) => {
           const finalRefundAmount = p.displayRefundAmount ?? p.refundAmount ?? p.amount;
           return (
@@ -184,7 +184,7 @@ export default function AdminPayments() {
       )}
 
       <h2 style={{ marginTop: '2.5rem' }}>All Consultation Payments</h2>
-      {pay.loading ? <Loader /> : pay.error ? <ErrorMessage>{pay.error}</ErrorMessage> : !pay.data.items.length ? <EmptyState title="No payments yet" /> : (
+      {pay.loading ? <Loader /> : pay.error ? <ErrorMessage>{pay.error}</ErrorMessage> : !pay.data.items.length ? <EmptyState title="No payments found" text="No payment matches your search or filters. Try clearing the search to see all payments." /> : (
         <div className="table-wrap" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse' }}>
             <thead>
