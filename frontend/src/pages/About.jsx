@@ -9,8 +9,17 @@ export default function About() {
     <>
       <div className="page-head">
         <div className="container">
-          <h1>{settings.aboutTitle || 'About Dr. Seema Ahmed'}</h1>
-          <p>Consultant Clinical Psychologist &amp; Traumatologist | Ph.D. in Trauma &amp; Psychosocial Wellbeing (UK)</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.4rem', flexWrap: 'wrap' }}>
+            <img
+              src={settings.profileImageUrl || '/images/dr-seema.jpg'}
+              alt="Dr. Seema Ahmed"
+              style={{ width: 112, height: 112, borderRadius: '50%', objectFit: 'cover', border: '1px solid rgba(180,146,90,.6)', boxShadow: '0 0 0 5px rgba(180,146,90,.13), 0 16px 36px rgba(22,35,46,.12)' }}
+            />
+            <div>
+              <h1 style={{ marginBottom: '.35rem' }}>{settings.aboutTitle || 'About Dr. Seema Ahmed'}</h1>
+              <p style={{ margin: 0 }}>Consultant Clinical Psychologist &amp; Traumatologist | Ph.D. in Trauma &amp; Psychosocial Wellbeing (UK)</p>
+            </div>
+          </div>
         </div>
       </div>
       <div className="container page-body prose">

@@ -25,7 +25,7 @@ export default function FeaturedTherapists() {
           <div className="featured-head">
             <div className="featured-avatar">
               <img
-                src="/images/dr-seema.jpg"   
+                src={settings.profileImageUrl || '/images/dr-seema.jpg'}   
                 alt="Dr. Seema"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 onError={(e) => { e.target.style.display = 'none'; }}

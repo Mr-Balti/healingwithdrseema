@@ -22,7 +22,7 @@ const PUBLIC_FIELDS = [
   'cancel24hDeductionPercent', 'cancel12to24hDeductionPercent', 'cancelUnder12hDeductionPercent',
   'services', 'faqs',
   'announcementEnabled', 'announcementText', 'heroBadgeText', 'heroPrimaryButtonText', 'heroSecondaryButtonText', 'navBookButtonText', 'trackButtonText', 'footerCtaText', 'footerAboutText', 'footerCopyrightText', 'aboutTitle', 'aboutBody', 'servicesTitle', 'servicesSubtitle', 'contactTitle', 'bookingTitle', 'primaryColor', 'accentColor',
-  'facebookUrl', 'instagramUrl', 'youtubeUrl', 'linkedinUrl', 'tiktokUrl', 'xUrl', 'googleBusinessUrl', 'openingHoursText', 'mapEmbedUrl', 'logoUrl', 'heroImageUrl',
+  'facebookUrl', 'instagramUrl', 'youtubeUrl', 'linkedinUrl', 'tiktokUrl', 'xUrl', 'googleBusinessUrl', 'openingHoursText', 'mapEmbedUrl', 'logoUrl', 'heroImageUrl', 'profileImageUrl', 'backgroundImageUrl',
   'updatedAt',
 ].join(' ');
 

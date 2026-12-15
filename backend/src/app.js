@@ -56,6 +56,9 @@ app.options('*', cors(corsOptions));
 app.get('/uploads/:name', serveUpload);
 
 // ── Body parsers + input hardening ───────────────────────────────────────────
+// Admin image uploads (logo/photos) travel inside settings as compressed
+// data URLs, so that one route gets a larger body limit.
+app.use('/api/settings', express.json({ limit: '10mb' }));
 app.use(express.json({ limit: '50kb' }));
 app.use(cookieParser());
 app.use(sanitizeInput);
