@@ -5,8 +5,11 @@ import Input from '../components/common/Input.jsx';
 import Button from '../components/common/Button.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import { Send, MapPin, Phone, Mail, Clock } from 'lucide-react';
+import { useSettings } from '../context/SettingsContext.jsx';
+import SocialLinks from '../components/SocialLinks.jsx';
 
 export default function Contact() {
+  const { settings } = useSettings();
   const navigate = useNavigate();
   const [f, setF] = useState({ name: '', email: '', subject: '', message: '' });
   const [state, setState] = useState({ loading: false, error: '' });
@@ -37,7 +40,7 @@ export default function Contact() {
     <>
       <div className="page-head">
         <div className="container">
-          <h1>Contact & Patient Feedback</h1>
+          <h1>{settings.contactTitle || 'Contact & Patient Feedback'}</h1>
           <p>Have an inquiry, booking question, or feedback for Dr. Seema? Send us a confidential message.</p>
         </div>
       </div>
@@ -65,21 +68,31 @@ export default function Contact() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1.25rem', fontSize: '0.92rem' }}>
               <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start' }}>
                 <MapPin size={18} style={{ color: 'var(--teal-strong)', flexShrink: 0, marginTop: '2px' }} />
-                <span>Suite 402, Executive Healthcare Plaza, F-8 Markaz, Islamabad</span>
+                <a href={settings.clinicMapUrl || '#'} target="_blank" rel="noopener noreferrer">{settings.clinicAddress}</a>
               </div>
               <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
                 <Phone size={18} style={{ color: 'var(--teal-strong)', flexShrink: 0 }} />
-                <span>+92 (51) 843-9201</span>
+                <a href={`tel:${(settings.supportPhone || '').replace(/[^+\d]/g, '')}`}>{settings.supportPhone}</a>
               </div>
               <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
                 <Mail size={18} style={{ color: 'var(--teal-strong)', flexShrink: 0 }} />
-                <span>info@drseema.com</span>
+                <a href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a>
               </div>
               <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
                 <Clock size={18} style={{ color: 'var(--teal-strong)', flexShrink: 0 }} />
-                <span>Mon–Sat: 10:00 AM – 8:00 PM PKT</span>
+                <span>{settings.openingHoursText}</span>
               </div>
             </div>
+            <SocialLinks />
+            {settings.mapEmbedUrl && (
+              <iframe
+                title="Clinic location map"
+                src={settings.mapEmbedUrl}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                style={{ width: '100%', height: 260, border: 0, borderRadius: 12, marginTop: '1.25rem' }}
+              />
+            )}
           </aside>
         </div>
       </div>

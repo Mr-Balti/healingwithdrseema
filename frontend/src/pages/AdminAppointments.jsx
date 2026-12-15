@@ -11,6 +11,7 @@ import { formatDateTime, formatDay, formatTime } from '../utils/formatDate.js';
 import { formatCurrency } from '../utils/formatCurrency.js';
 import { statusLabel } from '../utils/roles.js';
 import { Plus, CalendarClock, X, CheckCircle2 } from 'lucide-react';
+import BillModal from '../components/BillModal.jsx';
 
 const statusTone = (status) => {
   switch (status) {
@@ -39,6 +40,28 @@ export default function AdminAppointments() {
   const [openSlots, setOpenSlots] = useState([]);
   const [newSlotId, setNewSlotId] = useState('');
   const [manualModal, setManualModal] = useState(false);
+  const [billTarget, setBillTarget] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+
+  const deleteAppt = async (a) => {
+    const ok = await confirm({ title: 'Delete Appointment?', message: `Permanently delete appointment ${a.ticketNumber || ''}? Payments for it will also be deleted.`, confirmText: 'Delete', tone: 'danger' });
+    if (!ok) return;
+    try { await adminService.deleteAppointment(a._id); toast.success('Appointment deleted.'); reload(); }
+    catch (err) { toast.error(err.message); }
+  };
+
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    try {
+      await adminService.editAppointmentDetails(editTarget._id, {
+        patientName: editTarget.patientName, patientEmail: editTarget.patientEmail,
+        patientPhone: editTarget.patientPhone, amount: Number(editTarget.amount),
+        notes: editTarget.notes, sessionType: editTarget.sessionType,
+      });
+      toast.success('Appointment details updated.');
+      setEditTarget(null); reload();
+    } catch (err) { toast.error(err.message); }
+  };
   const [manualForm, setManualForm] = useState({
     availabilityId: '',
     sessionType: 'online',
@@ -429,6 +452,15 @@ export default function AdminAppointments() {
                                 Reschedule
                               </button>
                             )}
+                            <Button size="sm" variant="secondary" onClick={() => setBillTarget(a)}>🧾 Bill</Button>
+                            <Button size="sm" variant="ghost" onClick={() => setEditTarget({
+                              _id: a._id,
+                              patientName: a.patientId?.name || a.guestInfo?.name || '',
+                              patientEmail: a.patientId?.email || a.guestInfo?.email || '',
+                              patientPhone: a.patientId?.phone || a.guestInfo?.phone || '',
+                              amount: a.amount, notes: a.notes || '', sessionType: a.sessionType,
+                            })}>Edit</Button>
+                            <Button size="sm" variant="ghost" onClick={() => deleteAppt(a)}>Delete</Button>
                           </div>
                         </div>
                       </td>
@@ -444,6 +476,35 @@ export default function AdminAppointments() {
             <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
           </div>
         </>
+      )}
+
+      {billTarget && (
+        <BillModal appointment={billTarget}
+          payment={{ amount: billTarget.amount, currency: billTarget.currency, method: billTarget.paymentMethod,
+            paymentStatus: billTarget.paymentStatus === 'paid' ? 'successful' : 'pending',
+            refundStatus: billTarget.refundStatus, refundAmount: billTarget.refundAmount }}
+          onClose={() => setBillTarget(null)} />
+      )}
+      {editTarget && (
+        <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) setEditTarget(null); }}>
+          <form className="form-card modal-card" onSubmit={saveEdit}>
+            <button type="button" className="modal-close" onClick={() => setEditTarget(null)} aria-label="Close"><X size={20} /></button>
+            <h3>Edit Appointment</h3>
+            <Input label="Patient Name" value={editTarget.patientName} onChange={(e) => setEditTarget({ ...editTarget, patientName: e.target.value })} required />
+            <Input label="Patient Email" type="email" value={editTarget.patientEmail} onChange={(e) => setEditTarget({ ...editTarget, patientEmail: e.target.value })} required />
+            <Input label="Patient Phone" value={editTarget.patientPhone} onChange={(e) => setEditTarget({ ...editTarget, patientPhone: e.target.value })} required />
+            <Input label="Amount (PKR)" type="number" min="0" value={editTarget.amount} onChange={(e) => setEditTarget({ ...editTarget, amount: e.target.value })} required />
+            <Input label="Mode" as="select" value={editTarget.sessionType} onChange={(e) => setEditTarget({ ...editTarget, sessionType: e.target.value })}>
+              <option value="online">Online Video Call</option>
+              <option value="clinic">In-Clinic Visit</option>
+            </Input>
+            <Input label="Notes" as="textarea" value={editTarget.notes} onChange={(e) => setEditTarget({ ...editTarget, notes: e.target.value })} />
+            <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setEditTarget(null)}>Cancel</Button>
+              <Button type="submit" size="sm">Save Changes</Button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Reschedule Modal */}

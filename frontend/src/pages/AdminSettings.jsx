@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { adminService } from '../services/adminService.js';
+import { authService } from '../services/authService.js';
 import { useToast } from '../context/UIContext.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { SERVICES as DEFAULT_SERVICES } from '../components/home/ServiceCards.jsx';
@@ -20,6 +21,10 @@ export default function AdminSettings() {
   const [form, setForm] = useState(null);
   const [testTo, setTestTo] = useState('');
   const [testingEmail, setTestingEmail] = useState(false);
+  const [totp, setTotp] = useState({ enabled: false, secret: '', otpauthUrl: '', code: '', busy: false });
+  useEffect(() => {
+    authService.totpStatus().then((r) => setTotp((t) => ({ ...t, enabled: r.totpEnabled }))).catch(() => {});
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -65,6 +70,33 @@ export default function AdminSettings() {
           supportPhone: s.supportPhone || '',
           heroTitle: s.heroTitle || '',
           heroSubtitle: s.heroSubtitle || '',
+          announcementEnabled: Boolean(s.announcementEnabled),
+          announcementText: s.announcementText || '',
+          heroBadgeText: s.heroBadgeText || '',
+          heroPrimaryButtonText: s.heroPrimaryButtonText || '',
+          heroSecondaryButtonText: s.heroSecondaryButtonText || '',
+          navBookButtonText: s.navBookButtonText || '',
+          trackButtonText: s.trackButtonText || '',
+          footerCtaText: s.footerCtaText || '',
+          footerAboutText: s.footerAboutText || '',
+          footerCopyrightText: s.footerCopyrightText || '',
+          aboutTitle: s.aboutTitle || '',
+          aboutBody: s.aboutBody || '',
+          servicesTitle: s.servicesTitle || '',
+          servicesSubtitle: s.servicesSubtitle || '',
+          contactTitle: s.contactTitle || '',
+          bookingTitle: s.bookingTitle || '',
+          primaryColor: s.primaryColor || '',
+          accentColor: s.accentColor || '',
+          facebookUrl: s.facebookUrl || '',
+          instagramUrl: s.instagramUrl || '',
+          youtubeUrl: s.youtubeUrl || '',
+          linkedinUrl: s.linkedinUrl || '',
+          tiktokUrl: s.tiktokUrl || '',
+          xUrl: s.xUrl || '',
+          googleBusinessUrl: s.googleBusinessUrl || '',
+          openingHoursText: s.openingHoursText || '',
+          mapEmbedUrl: s.mapEmbedUrl || '',
           services: s.services || [],
           faqs: s.faqs || [],
 
@@ -135,6 +167,33 @@ export default function AdminSettings() {
         supportPhone: form.supportPhone,
         heroTitle: form.heroTitle,
         heroSubtitle: form.heroSubtitle,
+        announcementEnabled: Boolean(form.announcementEnabled),
+        announcementText: form.announcementText,
+        heroBadgeText: form.heroBadgeText,
+        heroPrimaryButtonText: form.heroPrimaryButtonText,
+        heroSecondaryButtonText: form.heroSecondaryButtonText,
+        navBookButtonText: form.navBookButtonText,
+        trackButtonText: form.trackButtonText,
+        footerCtaText: form.footerCtaText,
+        footerAboutText: form.footerAboutText,
+        footerCopyrightText: form.footerCopyrightText,
+        aboutTitle: form.aboutTitle,
+        aboutBody: form.aboutBody,
+        servicesTitle: form.servicesTitle,
+        servicesSubtitle: form.servicesSubtitle,
+        contactTitle: form.contactTitle,
+        bookingTitle: form.bookingTitle,
+        primaryColor: form.primaryColor,
+        accentColor: form.accentColor,
+        facebookUrl: form.facebookUrl || '',
+        instagramUrl: form.instagramUrl || '',
+        youtubeUrl: form.youtubeUrl || '',
+        linkedinUrl: form.linkedinUrl || '',
+        tiktokUrl: form.tiktokUrl || '',
+        xUrl: form.xUrl || '',
+        googleBusinessUrl: form.googleBusinessUrl || '',
+        openingHoursText: form.openingHoursText || '',
+        mapEmbedUrl: form.mapEmbedUrl || '',
         services: form.services.filter((s) => s.title.trim() && s.text.trim()),
         faqs: form.faqs.filter((f) => f.question.trim() && f.answer.trim()),
 
@@ -196,6 +255,12 @@ export default function AdminSettings() {
         <button type="button" className="chip" aria-pressed={tab === 'email'} onClick={() => setTab('email')}>
           <Mail size={15} style={{ marginRight: 6, verticalAlign: 'text-bottom' }} />
           Email &amp; SMTP Delivery
+        </button>
+        <button type="button" className="chip" aria-pressed={tab === 'content'} onClick={() => setTab('content')}>
+          🎨 Website Content &amp; Colours
+        </button>
+        <button type="button" className="chip" aria-pressed={tab === 'security'} onClick={() => setTab('security')}>
+          🔐 Admin Security (2FA)
         </button>
       </div>
 
@@ -400,6 +465,78 @@ export default function AdminSettings() {
           </>
         )}
 
+        {tab === 'content' && (
+          <>
+            <h2 style={{ marginTop: 0 }}>Website Content — everything editable, no code needed</h2>
+            <p style={{ color: 'var(--muted)' }}>
+              Change button names, headings, hero, footer and brand colours here. Press
+              <strong> Save All Settings</strong> and the whole website updates immediately.
+            </p>
+            <label style={{ display: 'flex', gap: '.5rem', alignItems: 'center', fontWeight: 600, marginBottom: '.75rem' }}>
+              <input type="checkbox" checked={Boolean(form.announcementEnabled)} onChange={set('announcementEnabled')} />
+              Show announcement bar at the top of every page
+            </label>
+            <Input label="Announcement text" value={form.announcementText} onChange={set('announcementText')}
+              placeholder="Weekend clinic: Saturday & Sunday, 11 AM – 8 PM. Friday 2 – 5 PM." />
+            <div className="grid-2">
+              <Input label="Hero badge text" value={form.heroBadgeText} onChange={set('heroBadgeText')} />
+              <Input label="Hero main button" value={form.heroPrimaryButtonText} onChange={set('heroPrimaryButtonText')} />
+              <Input label="Hero second button" value={form.heroSecondaryButtonText} onChange={set('heroSecondaryButtonText')} />
+              <Input label="Top menu book button" value={form.navBookButtonText} onChange={set('navBookButtonText')} />
+              <Input label="Track button name" value={form.trackButtonText} onChange={set('trackButtonText')} />
+              <Input label="Booking page heading" value={form.bookingTitle} onChange={set('bookingTitle')} />
+              <Input label="About page heading" value={form.aboutTitle} onChange={set('aboutTitle')} />
+              <Input label="Services page heading" value={form.servicesTitle} onChange={set('servicesTitle')} />
+              <Input label="Services page subtitle" value={form.servicesSubtitle} onChange={set('servicesSubtitle')} />
+              <Input label="Contact page heading" value={form.contactTitle} onChange={set('contactTitle')} />
+              <Input label="Footer call-to-action" value={form.footerCtaText} onChange={set('footerCtaText')} />
+              <Input label="Footer copyright line (blank = automatic)" value={form.footerCopyrightText} onChange={set('footerCopyrightText')} />
+            </div>
+            <Input label="About page intro paragraph (shown at the top of About page)" as="textarea"
+              value={form.aboutBody} onChange={set('aboutBody')} />
+            <Input label="Footer about text" as="textarea" value={form.footerAboutText} onChange={set('footerAboutText')} />
+
+            <h3 style={{ marginTop: '1.5rem' }}>Social Links</h3>
+            <p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>
+              Paste your page/profile links. Icons appear in the footer and on the Contact page.
+              Leave a box empty to hide that platform.
+            </p>
+            <div className="grid-2">
+              <Input label="Facebook page link" value={form.facebookUrl || ''} onChange={set('facebookUrl')} placeholder="https://facebook.com/yourpage" />
+              <Input label="Instagram link" value={form.instagramUrl || ''} onChange={set('instagramUrl')} placeholder="https://instagram.com/yourpage" />
+              <Input label="YouTube channel link" value={form.youtubeUrl || ''} onChange={set('youtubeUrl')} placeholder="https://youtube.com/@yourchannel" />
+              <Input label="LinkedIn link" value={form.linkedinUrl || ''} onChange={set('linkedinUrl')} placeholder="https://linkedin.com/in/yourname" />
+              <Input label="TikTok link" value={form.tiktokUrl || ''} onChange={set('tiktokUrl')} placeholder="https://tiktok.com/@yourpage" />
+              <Input label="X (Twitter) link" value={form.xUrl || ''} onChange={set('xUrl')} placeholder="https://x.com/yourpage" />
+              <Input label="Google Business / reviews link" value={form.googleBusinessUrl || ''} onChange={set('googleBusinessUrl')} placeholder="https://g.page/yourclinic" />
+            </div>
+
+            <h3 style={{ marginTop: '1.5rem' }}>Location &amp; Contact Display</h3>
+            <p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>
+              Clinic address, map link, phone and email are edited in the Clinic tab.
+              Opening hours and the embedded map are controlled here.
+            </p>
+            <Input label="Opening hours (shown in footer &amp; contact page)" value={form.openingHoursText || ''} onChange={set('openingHoursText')} placeholder="Sat–Sun 11 AM – 8 PM · Fri 2 – 5 PM" />
+            <Input label="Google Maps embed link (optional — shows map on Contact page)" value={form.mapEmbedUrl || ''} onChange={set('mapEmbedUrl')} placeholder="https://www.google.com/maps/embed?..." hint="In Google Maps: Share → Embed a map → copy only the https://www.google.com/maps/embed?... link." />
+            <div className="grid-2">
+              <label style={{ fontWeight: 600 }}>
+                Primary brand colour
+                <span style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.35rem' }}>
+                  <input type="color" value={form.primaryColor || '#0f7a85'} onChange={set('primaryColor')} style={{ width: 52, height: 38, padding: 2 }} />
+                  <code>{form.primaryColor}</code>
+                </span>
+              </label>
+              <label style={{ fontWeight: 600 }}>
+                Accent colour
+                <span style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.35rem' }}>
+                  <input type="color" value={form.accentColor || '#177e89'} onChange={set('accentColor')} style={{ width: 52, height: 38, padding: 2 }} />
+                  <code>{form.accentColor}</code>
+                </span>
+              </label>
+            </div>
+          </>
+        )}
+
         {tab === 'email' && (
           <>
             <h2 style={{ marginTop: 0 }}>Email / SMTP Configuration &amp; Delivery Test</h2>
@@ -456,6 +593,66 @@ export default function AdminSettings() {
           </Button>
         </div>
       </form>
+
+      {tab === 'security' && (
+        <div className="form-card" style={{ marginTop: '1.25rem' }}>
+          <h2 style={{ marginTop: 0 }}>Two-Factor Authentication (Admin)</h2>
+          <p style={{ color: 'var(--muted)' }}>
+            Status: <strong>{totp.enabled ? 'ON — a 6-digit authenticator code is required at login.' : 'OFF — strongly recommended to turn it on.'}</strong>
+          </p>
+          {!totp.enabled && !totp.secret && (
+            <Button size="sm" loading={totp.busy} onClick={async () => {
+              setTotp((t) => ({ ...t, busy: true }));
+              try {
+                const r = await authService.totpSetup();
+                setTotp((t) => ({ ...t, secret: r.secret, otpauthUrl: r.otpauthUrl, busy: false }));
+              } catch (e) { toast.error(e.message); setTotp((t) => ({ ...t, busy: false })); }
+            }}>Start 2FA Setup</Button>
+          )}
+          {totp.secret && !totp.enabled && (
+            <div>
+              <p>1. Open Google Authenticator (or any authenticator app) and add this secret key:</p>
+              <p><code style={{ fontSize: '1.05rem', letterSpacing: '.08em', wordBreak: 'break-all' }}>{totp.secret}</code></p>
+              <p style={{ color: 'var(--muted)', fontSize: '.88rem' }}>Or open this link on your phone: <a href={totp.otpauthUrl}>Add to authenticator</a></p>
+              <p>2. Enter the 6-digit code the app shows:</p>
+              <div style={{ display: 'flex', gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div style={{ width: 180 }}>
+                  <Input label="6-digit code" inputMode="numeric" value={totp.code}
+                    onChange={(e) => setTotp({ ...totp, code: e.target.value.replace(/\D/g, '').slice(0, 6) })} />
+                </div>
+                <div style={{ marginBottom: '1rem' }}>
+                  <Button size="sm" loading={totp.busy} onClick={async () => {
+                    setTotp((t) => ({ ...t, busy: true }));
+                    try {
+                      await authService.totpEnable(totp.code);
+                      setTotp({ enabled: true, secret: '', otpauthUrl: '', code: '', busy: false });
+                      toast.success('Two-factor authentication is ON.');
+                    } catch (e) { toast.error(e.message); setTotp((t) => ({ ...t, busy: false })); }
+                  }}>Verify &amp; Turn On</Button>
+                </div>
+              </div>
+            </div>
+          )}
+          {totp.enabled && (
+            <div style={{ display: 'flex', gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div style={{ width: 180 }}>
+                <Input label="Code to turn off" inputMode="numeric" value={totp.code}
+                  onChange={(e) => setTotp({ ...totp, code: e.target.value.replace(/\D/g, '').slice(0, 6) })} />
+              </div>
+              <div style={{ marginBottom: '1rem' }}>
+                <Button size="sm" variant="secondary" loading={totp.busy} onClick={async () => {
+                  setTotp((t) => ({ ...t, busy: true }));
+                  try {
+                    await authService.totpDisable(totp.code);
+                    setTotp({ enabled: false, secret: '', otpauthUrl: '', code: '', busy: false });
+                    toast.success('Two-factor authentication turned off.');
+                  } catch (e) { toast.error(e.message); setTotp((t) => ({ ...t, busy: false })); }
+                }}>Turn Off 2FA</Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

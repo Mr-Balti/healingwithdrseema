@@ -8,9 +8,11 @@ import EmptyState from '../components/common/EmptyState.jsx';
 import Button from '../components/common/Button.jsx';
 import { formatDateTime } from '../utils/formatDate.js';
 import { formatCurrency } from '../utils/formatCurrency.js';
+import BillModal from '../components/BillModal.jsx';
+import Input from '../components/common/Input.jsx';
 
 export default function AdminPayments() {
-  const pay = useAsync(() => adminService.payments({}), []);
+  const pay = useAsync(() => adminService.payments({ q }), [q]);
   const ref = useAsync(() => adminService.refunds({}), []);
   const toast = useToast();
   const confirm = useConfirm();
@@ -18,6 +20,9 @@ export default function AdminPayments() {
   const [paymentActionLoading, setPaymentActionLoading] = useState(null);
   const [refundFiles, setRefundFiles] = useState({});
   const [refundLoading, setRefundLoading] = useState(null);
+  const [bill, setBill] = useState(null);
+  const [q, setQ] = useState('');
+  const [refundAmounts, setRefundAmounts] = useState({});
 
   const backendBase = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
 
@@ -45,6 +50,7 @@ export default function AdminPayments() {
       if (decision === 'approve') {
         const formData = new FormData();
         formData.append('decision', decision);
+        if (refundAmounts[p._id]) formData.append('refundAmount', refundAmounts[p._id]);
         formData.append('receipt', refundFiles[p._id]);
 
         await adminService.decideRefundWithFile(p._id, formData);
@@ -100,6 +106,14 @@ export default function AdminPayments() {
   return (
     <>
       <h1>Payments & Refunds</h1>
+      <div className="btn-row no-print" style={{ alignItems: 'flex-end', marginBottom: '1rem' }}>
+        <div style={{ minWidth: 260 }}>
+          <Input label="Search patient, email, phone, ticket or reference" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <Button size="sm" variant="secondary" onClick={() => adminService.exportCsv('payments')}>Export Payments CSV</Button>
+        <Button size="sm" variant="secondary" onClick={() => adminService.exportCsv('appointments')}>Export Appointments CSV</Button>
+        <Button size="sm" variant="secondary" onClick={() => adminService.exportCsv('users')}>Export Users CSV</Button>
+      </div>
       <ErrorMessage>{msg.error}</ErrorMessage>
       <ErrorMessage tone="ok">{msg.ok}</ErrorMessage>
 
@@ -129,6 +143,13 @@ export default function AdminPayments() {
 
               {p.refundStatus === 'requested' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-end' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <label style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Refund amount (partial allowed):</label>
+                    <input type="number" min="0" max={p.amount} placeholder={String(finalRefundAmount)}
+                      value={refundAmounts[p._id] ?? ''}
+                      onChange={(e) => setRefundAmounts({ ...refundAmounts, [p._id]: e.target.value })}
+                      style={{ width: 110, padding: '.35rem .5rem' }} />
+                  </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <label style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Attach Slip:</label>
                     <input 
@@ -243,6 +264,10 @@ export default function AdminPayments() {
                       )}
                     </td>
                     <td>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <Button size="sm" variant="secondary" onClick={() => setBill({ appointment: { ...(p.appointmentId || {}), amount: p.amount, currency: p.currency, patientId: p.patientId }, payment: p })}>
+                        🧾 Bill
+                      </Button>
                       {isUnderReview ? (
                         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                           <button
@@ -285,6 +310,7 @@ export default function AdminPayments() {
                       ) : (
                         <span style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>-</span>
                       )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -293,6 +319,7 @@ export default function AdminPayments() {
           </table>
         </div>
       )}
+      {bill && <BillModal appointment={bill.appointment} payment={bill.payment} onClose={() => setBill(null)} />}
     </>
   );
 }

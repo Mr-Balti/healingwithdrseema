@@ -73,6 +73,39 @@ const settingSchema = new mongoose.Schema({
   cancel12to24hDeductionPercent: { type: Number, min: 0, max: 100, default: 30 },
   cancelUnder12hDeductionPercent: { type: Number, min: 0, max: 100, default: 50 },
 
+
+  // Website content & theme — fully editable from Admin Settings
+  announcementEnabled: { type: Boolean, default: false },
+  announcementText: { type: String, default: 'Weekend clinic: Saturday & Sunday, 11 AM – 8 PM. Friday 2 – 5 PM.' },
+  heroBadgeText: { type: String, default: '100% Confidential · Evidence-Based Care' },
+  heroPrimaryButtonText: { type: String, default: 'Book Consultation' },
+  heroSecondaryButtonText: { type: String, default: 'About Dr. Seema' },
+  navBookButtonText: { type: String, default: 'Book Consultation' },
+  trackButtonText: { type: String, default: 'Track Status' },
+  footerCtaText: { type: String, default: 'Ready to begin your healing journey?' },
+  footerAboutText: { type: String, default: 'Strictly confidential psychological consultancy. Evidence-based private sessions — online or in-clinic.' },
+  footerCopyrightText: { type: String, default: '' },
+  aboutTitle: { type: String, default: 'About Dr. Seema Ahmed' },
+  aboutBody: { type: String, default: '' },
+  servicesTitle: { type: String, default: 'Clinical Services' },
+  servicesSubtitle: { type: String, default: '' },
+  contactTitle: { type: String, default: 'Contact & Feedback' },
+  bookingTitle: { type: String, default: 'Book Your Consultation' },
+  primaryColor: { type: String, default: '#0f7a85' },
+  accentColor: { type: String, default: '#177e89' },
+
+  // Social links & location display — admin adds/changes these anytime.
+  // Empty = icon/link is hidden on the website.
+  facebookUrl: { type: String, default: '' },
+  instagramUrl: { type: String, default: '' },
+  youtubeUrl: { type: String, default: '' },
+  linkedinUrl: { type: String, default: '' },
+  tiktokUrl: { type: String, default: '' },
+  xUrl: { type: String, default: '' },
+  googleBusinessUrl: { type: String, default: '' },
+  openingHoursText: { type: String, default: 'Mon–Sat 10:00 AM – 8:00 PM' },
+  mapEmbedUrl: { type: String, default: '' },
+
   // Editable Website Content (optional overrides; frontend uses defaults when empty)
   services: { type: [serviceItemSchema], default: [] },
   faqs: { type: [faqItemSchema], default: [] },

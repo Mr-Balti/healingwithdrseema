@@ -1,4 +1,4 @@
-import { api, qs } from './api.js';
+import { api, qs, API_BASE, tokenStore } from './api.js';
 
 export const adminService = {
   stats: () => api('/admin/stats'),
@@ -43,4 +43,36 @@ export const adminService = {
   // Logs & Support
   auditLogs: (p) => api(`/admin/audit-logs${qs(p)}`),
   support: (p) => api(`/admin/support${qs(p)}`),
+  updateSupport: (id, body) => api(`/admin/support/${id}`, { method: 'PATCH', body }),
+  deleteSupport: (id) => api(`/admin/support/${id}`, { method: 'DELETE' }),
+
+  // Full control
+  createUser: (body) => api('/admin/users', { method: 'POST', body }),
+  deleteUser: (id) => api(`/admin/users/${id}`, { method: 'DELETE' }),
+  forceLogoutUser: (id) => api(`/admin/users/${id}/force-logout`, { method: 'POST' }),
+  resetUserPassword: (id, password) => api(`/admin/users/${id}/reset-password`, { method: 'POST', body: { password } }),
+  deleteTherapist: (id) => api(`/admin/therapists/${id}`, { method: 'DELETE' }),
+  editAppointmentDetails: (id, body) => api(`/admin/appointments/${id}/details`, { method: 'PATCH', body }),
+  deleteAppointment: (id) => api(`/admin/appointments/${id}`, { method: 'DELETE' }),
+  deletePayment: (id) => api(`/admin/payments/${id}`, { method: 'DELETE' }),
+  broadcast: (body) => api('/admin/broadcast', { method: 'POST', body }),
+  scheduleRules: (therapistId) => api(`/admin/schedule-rules${qs({ therapistId })}`),
+  createScheduleRule: (body) => api('/admin/schedule-rules', { method: 'POST', body }),
+  updateScheduleRule: (id, body) => api(`/admin/schedule-rules/${id}`, { method: 'PATCH', body }),
+  deleteScheduleRule: (id) => api(`/admin/schedule-rules/${id}`, { method: 'DELETE' }),
+  generateScheduleRule: (id) => api(`/admin/schedule-rules/${id}/generate`, { method: 'POST' }),
+
+  // CSV export needs the auth header, so fetch as a blob and download it.
+  exportCsv: async (type, params) => {
+    const token = tokenStore.get();
+    const res = await fetch(`${API_BASE}/admin/export/${type}${qs(params)}`, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Export failed. Please try again.');
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url; a.download = `${type}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  },
 };

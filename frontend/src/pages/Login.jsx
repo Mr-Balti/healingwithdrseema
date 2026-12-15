@@ -12,16 +12,18 @@ function LoginContent() {
   const { login, googleLogin: googleAuth, appleLogin: appleAuth } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [f, setF] = useState({ email: '', password: '' });
+  const [f, setF] = useState({ email: '', password: '', totpCode: '' });
+  const [need2fa, setNeed2fa] = useState(false);
   const [state, setState] = useState({ loading: false, error: '' });
 
   const submit = async (e) => {
     e.preventDefault();
     setState({ loading: true, error: '' });
     try {
-      const user = await login(f);
+      const user = await login(need2fa && f.totpCode ? f : { email: f.email, password: f.password });
       navigate(location.state?.from || homeFor(user.role), { replace: true });
     } catch (err) {
+      if (/two-factor/i.test(err.message || '')) setNeed2fa(true);
       setState({ loading: false, error: err.message });
     }
   };
@@ -68,7 +70,15 @@ function LoginContent() {
         <Input label="Email Address" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required autoComplete="email" placeholder="you@example.com" />
         <Input label="Password" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required autoComplete="current-password" placeholder="Your password" />
 
-        <Button type="submit" loading={state.loading} style={{ width: '100%', marginTop: '0.5rem' }}>Log In</Button>
+        {need2fa && (
+          <Input label="Two-Factor Code (admin)" inputMode="numeric" autoComplete="one-time-code"
+            value={f.totpCode} onChange={(e) => setF({ ...f, totpCode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+            required placeholder="6-digit code from authenticator app" />
+        )}
+
+        <Button type="submit" loading={state.loading} style={{ width: '100%', marginTop: '0.5rem' }}>
+          {need2fa ? 'Verify & Log In' : 'Log In'}
+        </Button>
 
         <div style={{
           display: 'flex',

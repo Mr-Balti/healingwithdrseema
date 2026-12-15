@@ -50,6 +50,7 @@ export const registerSchema = z.object({
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email('Please enter a valid email.'),
+  totpCode: z.string().trim().regex(/^\d{6}$/).optional(),
   password: z.string().min(1, 'Please enter your password.').max(72),
 });
 
@@ -60,4 +61,13 @@ export const resetSchema = z.object({ token: z.string().min(10).max(200), passwo
 export const profileSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   phone: phoneField.optional(),
+}).strict();
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(72),
+  newPassword: password,
+}).strict();
+
+export const totpCodeSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app.'),
 }).strict();

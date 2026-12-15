@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Mail, Phone, MapPin, Clock, Shield, Heart, ExternalLink, ChevronRight } from 'lucide-react';
 import { Logo } from './Navbar.jsx';
+import { useSettings } from '../../context/SettingsContext.jsx';
+import SocialLinks from '../SocialLinks.jsx';
 
 const FooterLink = ({ to, children }) => (
   <li>
@@ -34,6 +36,7 @@ const FooterLink = ({ to, children }) => (
 
 export default function Footer() {
   const year = new Date().getFullYear();
+  const { settings } = useSettings();
 
   return (
     <footer style={{
@@ -50,7 +53,7 @@ export default function Footer() {
         <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 600, fontSize: '0.95rem' }}>
             <Heart size={18} fill="rgba(255,255,255,0.3)" color="#fff" />
-            <span>Ready to begin your healing journey?</span>
+            <span>{settings.footerCtaText || 'Ready to begin your healing journey?'}</span>
           </div>
           <Link
             to="/book"
@@ -72,7 +75,7 @@ export default function Footer() {
             onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 14px rgba(0,0,0,0.2)'; }}
             onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.15)'; }}
           >
-            Book Consultation →
+            {settings.navBookButtonText || 'Book Consultation'} →
           </Link>
         </div>
       </div>
@@ -100,9 +103,9 @@ export default function Footer() {
             </div>
 
             <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '0.9rem', lineHeight: 1.7, marginBottom: '1.25rem', maxWidth: 290 }}>
-              Exclusive, strictly confidential psychological consultancy for discerning clientele. 
-              Evidence-based 40-minute private sessions — online or in-clinic.
+              {settings.footerAboutText}
             </p>
+            <SocialLinks dark />
 
             {/* Trust Badges */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -133,7 +136,7 @@ export default function Footer() {
               Quick Links
             </h3>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-              <FooterLink to="/book">Book Consultation</FooterLink>
+              <FooterLink to="/book">{settings.navBookButtonText || 'Book Consultation'}</FooterLink>
               <FooterLink to="/about">About Dr. Seema</FooterLink>
               <FooterLink to="/services">Clinical Services</FooterLink>
               <FooterLink to="/contact">Contact &amp; Feedback</FooterLink>
@@ -162,26 +165,26 @@ export default function Footer() {
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               <li style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start' }}>
                 <MapPin size={15} style={{ color: 'var(--teal)', flexShrink: 0, marginTop: '2px' }} />
-                <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem', lineHeight: 1.55 }}>
-                  Suite 402, Executive Healthcare Plaza,<br />F-8 Markaz, Islamabad
-                </span>
+                <a href={settings.clinicMapUrl || '#'} target="_blank" rel="noopener noreferrer" style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem', lineHeight: 1.55, textDecoration: 'none' }}>
+                  {settings.clinicAddress}
+                </a>
               </li>
               <li style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
                 <Phone size={15} style={{ color: 'var(--teal)', flexShrink: 0 }} />
-                <a href="tel:+925184390201" style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem', textDecoration: 'none' }}>
-                  +92 (51) 843-9201
+                <a href={`tel:${(settings.supportPhone || '').replace(/[^+\d]/g, '')}`} style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem', textDecoration: 'none' }}>
+                  {settings.supportPhone}
                 </a>
               </li>
               <li style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
                 <Mail size={15} style={{ color: 'var(--teal)', flexShrink: 0 }} />
-                <a href="mailto:info@drseema.com" style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem', textDecoration: 'none' }}>
-                  info@drseema.com
+                <a href={`mailto:${settings.supportEmail}`} style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem', textDecoration: 'none' }}>
+                  {settings.supportEmail}
                 </a>
               </li>
               <li style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
                 <Clock size={15} style={{ color: 'var(--teal)', flexShrink: 0 }} />
                 <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem' }}>
-                  Mon–Sat &nbsp;10:00 AM – 8:00 PM
+                  {settings.openingHoursText}
                 </span>
               </li>
             </ul>
@@ -207,7 +210,7 @@ export default function Footer() {
           {/* Bottom Bar */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
             <p style={{ margin: 0, fontSize: '0.82rem', color: 'rgba(255,255,255,0.38)' }}>
-              © {year} Dr.Seema Psychological Consultancy. All rights reserved.
+              {settings.footerCopyrightText || `© ${year} ${settings.clinicName || 'Healing With Seema'}. All rights reserved.`}
             </p>
             <div style={{ display: 'flex', gap: '1.25rem' }}>
               {[['Privacy', '/privacy'], ['Terms', '/terms'], ['Refunds', '/refund-policy']].map(([label, to]) => (

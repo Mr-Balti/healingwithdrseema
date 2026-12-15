@@ -16,6 +16,38 @@ export default function AdminUsers() {
   const { data, loading, error, reload } = useAsync(() => adminService.users({ q, role }), [q, role]);
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newUser, setNewUser] = useState({ name: '', email: '', phone: '', password: '', role: 'patient' });
+
+  const createUser = async (e) => {
+    e.preventDefault(); setBusy(true);
+    try {
+      await adminService.createUser(newUser);
+      toast.success(`${newUser.role === 'admin' ? 'Admin' : 'Patient'} account created for ${newUser.email}.`);
+      setCreating(false);
+      setNewUser({ name: '', email: '', phone: '', password: '', role: 'patient' });
+      reload();
+    } catch (err) { toast.error(err.message); } finally { setBusy(false); }
+  };
+
+  const removeUser = async (u) => {
+    const ok = await confirm({ title: 'Delete User?', message: `Permanently delete ${u.name} (${u.email})? Appointments history will remain but the account will be gone.`, confirmText: 'Delete', tone: 'danger' });
+    if (!ok) return;
+    try { await adminService.deleteUser(u._id); toast.success('User deleted.'); reload(); }
+    catch (err) { toast.error(err.message); }
+  };
+
+  const forceLogout = async (u) => {
+    try { await adminService.forceLogoutUser(u._id); toast.success(`${u.email} signed out everywhere.`); }
+    catch (err) { toast.error(err.message); }
+  };
+
+  const resetPassword = async (u) => {
+    const password = window.prompt(`New password for ${u.email} (min 8 characters). They will be signed out everywhere.`);
+    if (!password) return;
+    try { await adminService.resetUserPassword(u._id, password); toast.success('Password reset. Share it with the user securely.'); }
+    catch (err) { toast.error(err.message); }
+  };
 
   const toggle = async (u) => {
     const next = u.accountStatus === 'active' ? 'suspended' : 'active';
@@ -44,6 +76,7 @@ export default function AdminUsers() {
         phone: editing.phone.trim(),
         emailVerified: Boolean(editing.emailVerified),
         accountStatus: editing.accountStatus,
+        role: editing.role,
       });
       toast.success('User details updated.');
       setEditing(null);
@@ -58,6 +91,10 @@ export default function AdminUsers() {
   return (
     <>
       <h1>Users</h1>
+      <div className="btn-row" style={{ marginBottom: '1rem' }}>
+        <Button size="sm" onClick={() => setCreating(true)}>+ Create Patient / Admin</Button>
+        <Button size="sm" variant="secondary" onClick={() => adminService.exportCsv('users')}>Export CSV</Button>
+      </div>
       <div className="grid-2" style={{ maxWidth: 560 }}>
         <Input label="Search name, email or phone" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
         <Input label="Role" as="select" value={role} onChange={(e) => setRole(e.target.value)}>
@@ -101,6 +138,9 @@ export default function AdminUsers() {
                           {u.accountStatus === 'active' ? 'Suspend' : 'Reactivate'}
                         </Button>
                       )}
+                      <Button size="sm" variant="ghost" onClick={() => resetPassword(u)}>Reset Password</Button>
+                      <Button size="sm" variant="ghost" onClick={() => forceLogout(u)}>Force Logout</Button>
+                      <Button size="sm" variant="ghost" onClick={() => removeUser(u)}>Delete</Button>
                     </div>
                   </td>
                 </tr>
@@ -121,6 +161,11 @@ export default function AdminUsers() {
             <p className="modal-help">{editing.email}</p>
             <Input label="Name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} required />
             <Input label="Phone" value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} />
+            <Input label="Role" as="select" value={editing.role} onChange={(e) => setEditing({ ...editing, role: e.target.value })}>
+              <option value="patient">Patient</option>
+              <option value="therapist">Consultant</option>
+              <option value="admin">Admin</option>
+            </Input>
             {editing.role !== 'admin' && (
               <Input label="Account Status" as="select" value={editing.accountStatus} onChange={(e) => setEditing({ ...editing, accountStatus: e.target.value })}>
                 <option value="active">Active</option>
@@ -138,6 +183,26 @@ export default function AdminUsers() {
             <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
               <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(null)}>Cancel</Button>
               <Button type="submit" size="sm" loading={busy}>Save</Button>
+            </div>
+          </form>
+        </div>
+      )}
+      {creating && (
+        <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) setCreating(false); }}>
+          <form className="form-card modal-card" onSubmit={createUser}>
+            <button type="button" className="modal-close" onClick={() => setCreating(false)} aria-label="Close"><X size={20} /></button>
+            <h3>Create Account</h3>
+            <Input label="Name" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} required />
+            <Input label="Email" type="email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} required />
+            <Input label="Phone" value={newUser.phone} onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })} />
+            <Input label="Password" type="password" minLength={8} value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required />
+            <Input label="Role" as="select" value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>
+              <option value="patient">Patient</option>
+              <option value="admin">Admin (full control)</option>
+            </Input>
+            <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setCreating(false)}>Cancel</Button>
+              <Button type="submit" size="sm" loading={busy}>Create</Button>
             </div>
           </form>
         </div>

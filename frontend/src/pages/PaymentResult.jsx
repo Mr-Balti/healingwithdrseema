@@ -20,6 +20,7 @@ import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import Button from '../components/common/Button.jsx';
 import { formatCurrency } from '../utils/formatCurrency.js';
 import { formatDateTime, formatDay, formatTime } from '../utils/formatDate.js';
+import Invoice from '../components/Invoice.jsx';
 
 export default function PaymentResult() {
   const { appointmentId } = useParams();
@@ -37,7 +38,7 @@ export default function PaymentResult() {
   const patientName = a.patient?.name || a.guestInfo?.name || 'Valued Patient';
   const patientPhone = a.patient?.phone || a.guestInfo?.phone || '';
   const appointmentRef = a.ticketNumber || `SEM-${a._id.slice(-6).toUpperCase()}-PK`;
-  const receiptNum = p?.receiptNumber || `RCT-SEM-${Date.now().toString(36).toUpperCase()}`;
+  const receiptNum = p?.receiptNumber || `INV-${appointmentRef}`; // stable across re-prints
 
   const adminProvidedLink = a.sessionDetails?.meetingLink || '';
   const clinicAddress = a.sessionDetails?.clinicAddress || settings.clinicAddress || 'Dr. Seema Psychological Consultancy Clinic, Suite 402, Executive Healthcare Plaza, F-8 Markaz, Islamabad';
@@ -55,6 +56,14 @@ export default function PaymentResult() {
     `Please share the online video meeting link for my session.`
   );
   const clinicWhatsappUrl = `https://wa.me/${clinicWhatsappNumber}?text=${requestLinkWhatsappText}`;
+  const calStamp = (d) => new Date(d).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const googleCalUrl = a.startTime ? `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Consultation with ${a.therapist?.professionalName || 'Dr. Seema'}`)}&dates=${calStamp(a.startTime)}/${calStamp(a.endTime || a.startTime)}&details=${encodeURIComponent(`Appointment ID: ${appointmentRef}`)}` : '';
+  const downloadIcs = () => {
+    const ics = ['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT',`UID:${appointmentRef}@healingwithdrseema`,`DTSTART:${calStamp(a.startTime)}`,`DTEND:${calStamp(a.endTime || a.startTime)}`,`SUMMARY:Consultation (${appointmentRef})`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    const link = document.createElement('a'); link.href = url; link.download = `${appointmentRef}.ics`; link.click();
+    URL.revokeObjectURL(url);
+  };
 
   if (isPendingReview) {
     const adminWhatsappText = encodeURIComponent(
@@ -158,7 +167,7 @@ export default function PaymentResult() {
   return (
     <div className="container page-body" style={{ maxWidth: '820px', margin: '1.5rem auto' }}>
       {/* Top Banner */}
-      <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+      <div className="no-print" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
         <div style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -182,7 +191,7 @@ export default function PaymentResult() {
       </div>
 
       {/* CLINICAL APPOINTMENT SLIP CARD */}
-      <div className="form-card" style={{
+      <div className="form-card no-print" style={{
         padding: 0,
         overflow: 'hidden',
         border: '2px solid var(--teal-strong)',
@@ -395,10 +404,19 @@ export default function PaymentResult() {
         </div>
       </div>
 
+      {/* Professional bill — this is what prints (A4) */}
+      <Invoice appointment={a} payment={p} settings={settings} />
+
       {/* Action Toolbar */}
-      <div className="btn-row" style={{ justifyContent: 'center', marginBottom: '3rem' }}>
+      <div className="btn-row no-print" style={{ justifyContent: 'center', marginBottom: '3rem' }}>
         <Button onClick={() => window.print()} variant="primary">
-          <Printer size={18} /> Print / Save Appointment Slip (PDF)
+          <Printer size={18} /> Print / Save Bill (PDF)
+        </Button>
+        <a href={googleCalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
+          <Calendar size={18} /> Add to Google Calendar
+        </a>
+        <Button onClick={downloadIcs} variant="secondary">
+          <Calendar size={18} /> Download .ics
         </Button>
         <Button to="/book" variant="secondary">
           <Calendar size={18} /> Book Another Session

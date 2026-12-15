@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /therapist/
+Disallow: /checkout/
+Disallow: /payment-result/
+Disallow: /appointment-slip/
+Disallow: /ticket/
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /contact-success
+Disallow: /feedback-success
+
+Sitemap: https://healingwithdrseema.vercel.app/sitemap.xml

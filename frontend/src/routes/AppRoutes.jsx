@@ -1,43 +1,49 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import SeoManager from '../components/SeoManager.jsx';
+import Loader from '../components/common/Loader.jsx';
 import PublicLayout from '../components/layout/PublicLayout.jsx';
 import DashboardLayout from '../components/layout/DashboardLayout.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
 import Home from '../pages/Home.jsx';
-import About from '../pages/About.jsx';
-import Services from '../pages/Services.jsx';
-import Contact from '../pages/Contact.jsx';
-import Policy from '../pages/Policy.jsx';
-import Therapists from '../pages/Therapists.jsx';
-import TherapistDetails from '../pages/TherapistDetails.jsx';
-import Login from '../pages/Login.jsx';
-import Register from '../pages/Register.jsx';
-import ForgotPassword from '../pages/ForgotPassword.jsx';
-import ResetPassword from '../pages/ResetPassword.jsx';
-import Booking from '../pages/Booking.jsx';
-import Checkout from '../pages/Checkout.jsx';
-import PaymentResult from '../pages/PaymentResult.jsx';
-import PatientDashboard from '../pages/PatientDashboard.jsx';
-import PatientAppointments from '../pages/PatientAppointments.jsx';
-import PatientProfile from '../pages/PatientProfile.jsx';
-import TherapistDashboard from '../pages/TherapistDashboard.jsx';
-import TherapistAppointments from '../pages/TherapistAppointments.jsx';
-import TherapistAvailability from '../pages/TherapistAvailability.jsx';
-import TherapistProfile from '../pages/TherapistProfile.jsx';
-import AdminDashboard from '../pages/AdminDashboard.jsx';
-import AdminTherapists from '../pages/AdminTherapists.jsx';
-import AdminAppointments from '../pages/AdminAppointments.jsx';
-import AdminPayments from '../pages/AdminPayments.jsx';
-import AdminUsers from '../pages/AdminUsers.jsx';
-import AdminAuditLogs from '../pages/AdminAuditLogs.jsx';
-import AdminSchedule from '../pages/AdminSchedule.jsx';
-import AdminSettings from '../pages/AdminSettings.jsx';
-import NotFound from '../pages/NotFound.jsx';
+const About = lazy(() => import('../pages/About.jsx'));
+const Services = lazy(() => import('../pages/Services.jsx'));
+const Contact = lazy(() => import('../pages/Contact.jsx'));
+const Policy = lazy(() => import('../pages/Policy.jsx'));
+const Therapists = lazy(() => import('../pages/Therapists.jsx'));
+const TherapistDetails = lazy(() => import('../pages/TherapistDetails.jsx'));
+const Login = lazy(() => import('../pages/Login.jsx'));
+const Register = lazy(() => import('../pages/Register.jsx'));
+const ForgotPassword = lazy(() => import('../pages/ForgotPassword.jsx'));
+const ResetPassword = lazy(() => import('../pages/ResetPassword.jsx'));
+const Booking = lazy(() => import('../pages/Booking.jsx'));
+const Checkout = lazy(() => import('../pages/Checkout.jsx'));
+const PaymentResult = lazy(() => import('../pages/PaymentResult.jsx'));
+const PatientDashboard = lazy(() => import('../pages/PatientDashboard.jsx'));
+const PatientAppointments = lazy(() => import('../pages/PatientAppointments.jsx'));
+const PatientProfile = lazy(() => import('../pages/PatientProfile.jsx'));
+const TherapistDashboard = lazy(() => import('../pages/TherapistDashboard.jsx'));
+const TherapistAppointments = lazy(() => import('../pages/TherapistAppointments.jsx'));
+const TherapistAvailability = lazy(() => import('../pages/TherapistAvailability.jsx'));
+const TherapistProfile = lazy(() => import('../pages/TherapistProfile.jsx'));
+const AdminDashboard = lazy(() => import('../pages/AdminDashboard.jsx'));
+const AdminTherapists = lazy(() => import('../pages/AdminTherapists.jsx'));
+const AdminAppointments = lazy(() => import('../pages/AdminAppointments.jsx'));
+const AdminPayments = lazy(() => import('../pages/AdminPayments.jsx'));
+const AdminUsers = lazy(() => import('../pages/AdminUsers.jsx'));
+const AdminAuditLogs = lazy(() => import('../pages/AdminAuditLogs.jsx'));
+const AdminSchedule = lazy(() => import('../pages/AdminSchedule.jsx'));
+const AdminSettings = lazy(() => import('../pages/AdminSettings.jsx'));
+const NotFound = lazy(() => import('../pages/NotFound.jsx'));
 
 
-import ContactSuccess from '../pages/ContactSuccess.jsx';
+const ContactSuccess = lazy(() => import('../pages/ContactSuccess.jsx'));
 
 export default function AppRoutes() {
   return (
+    <>
+      <SeoManager />
+      <Suspense fallback={<Loader label="Loading…" />}>
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Home />} />
@@ -97,5 +103,7 @@ export default function AppRoutes() {
         </Route>
       </Route>
     </Routes>
+      </Suspense>
+    </>
   );
 }

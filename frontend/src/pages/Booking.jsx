@@ -132,7 +132,7 @@ const { data, loading, error, reload } = useAsync(async () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
             <span className="badge badge-ok"><CheckCircle size={14} /> Official Consultation Desk</span>
           </div>
-          <h1>Book Consultation with {therapist.professionalName}</h1>
+          <h1>{settings.bookingTitle || `Book Consultation with ${therapist.professionalName}`}</h1>
           <p>Select your mode, choose a slot, and lock your {settings.reservationHoldMinutes || 10}-minute reservation token.</p>
         </div>
       </div>
@@ -157,6 +157,23 @@ const { data, loading, error, reload } = useAsync(async () => {
                 value={slotId}
                 onChange={setSlotId}
               />
+              <div className="alert" style={{ marginTop: '1rem', alignItems: 'flex-start', background: '#f0f9f9' }}>
+                <div>
+                  <strong>Need a different day or time?</strong>
+                  <p style={{ margin: '.3rem 0 .6rem' }}>
+                    Only the clinic's open schedule can be booked online. If your preferred time is not
+                    listed, request it on WhatsApp — the clinic can open a special slot for you, or help
+                    you pick the closest available time above.
+                  </p>
+                  <div className="btn-row">
+                    <a className="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer"
+                      href={`https://wa.me/${settings.adminWhatsapp || '923408013664'}?text=${encodeURIComponent('Assalam-o-Alaikum, I want to request a consultation time outside the online schedule. My preferred day/time is: ')}`}>
+                      📱 Request a time on WhatsApp
+                    </a>
+                    <a className="btn btn-ghost btn-sm" href="/contact">Contact form</a>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Step 3: Patient Information & WhatsApp Checkbox */}

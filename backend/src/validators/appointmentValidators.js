@@ -209,6 +209,34 @@ export const settingsSchema = z.object({
     answer: z.string().trim().min(1).max(1500),
   })).max(30).optional(),
 
+  announcementEnabled: z.boolean().optional(),
+  announcementText: z.string().trim().max(2000).optional(),
+  heroBadgeText: z.string().trim().max(200).optional(),
+  heroPrimaryButtonText: z.string().trim().max(200).optional(),
+  heroSecondaryButtonText: z.string().trim().max(200).optional(),
+  navBookButtonText: z.string().trim().max(200).optional(),
+  trackButtonText: z.string().trim().max(200).optional(),
+  footerCtaText: z.string().trim().max(200).optional(),
+  footerAboutText: z.string().trim().max(2000).optional(),
+  footerCopyrightText: z.string().trim().max(200).optional(),
+  aboutTitle: z.string().trim().max(200).optional(),
+  aboutBody: z.string().trim().max(2000).optional(),
+  servicesTitle: z.string().trim().max(200).optional(),
+  servicesSubtitle: z.string().trim().max(2000).optional(),
+  contactTitle: z.string().trim().max(200).optional(),
+  bookingTitle: z.string().trim().max(200).optional(),
+  primaryColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour like #0f7a85.').optional(),
+  accentColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour like #0f7a85.').optional(),
+  facebookUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
+  instagramUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
+  youtubeUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
+  linkedinUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
+  tiktokUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
+  xUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
+  googleBusinessUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
+  openingHoursText: z.string().trim().max(120).optional(),
+  mapEmbedUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
+
   smtpHost: z.string().trim().max(150).optional(),
   smtpPort: z.coerce.number().int().min(1).max(65535).optional(),
   smtpUser: z.string().trim().max(160).optional(),
@@ -216,4 +244,67 @@ export const settingsSchema = z.object({
   smtpFrom: z.string().trim().max(200).optional(),
   notifyAdminEmail: z.string().trim().max(160).optional(),
   sendAdminBookingCopy: z.boolean().optional(),
+}).strict();
+
+// ── Full admin control schemas ─────────────────────────────────────────────
+export const adminCreateUserSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().toLowerCase().email().max(160),
+  phone: z.string().trim().max(30).optional().default(''),
+  password: z.string().min(8).max(72),
+  role: z.enum(['patient', 'admin']).default('patient'),
+}).strict();
+
+export const adminResetPasswordSchema = z.object({
+  password: z.string().min(8).max(72),
+}).strict();
+
+export const adminAppointmentDetailsSchema = z.object({
+  patientName: z.string().trim().min(2).max(100).optional(),
+  patientEmail: z.string().trim().toLowerCase().email().max(160).optional(),
+  patientPhone: z.string().trim().min(8).max(30).optional(),
+  amount: z.coerce.number().min(0).max(1000000).optional(),
+  notes: z.string().trim().max(1000).optional(),
+  sessionType: z.enum(['online', 'clinic']).optional(),
+}).strict().refine((v) => Object.keys(v).length > 0, 'Nothing to update.');
+
+export const adminSupportUpdateSchema = z.object({
+  status: z.enum(['open', 'in_progress', 'resolved']).optional(),
+  reply: z.string().trim().min(2).max(3000).optional(),
+  sendEmail: z.boolean().optional().default(true),
+}).strict().refine((v) => v.status || v.reply, 'Nothing to update.');
+
+export const adminBroadcastSchema = z.object({
+  audience: z.enum(['patient', 'therapist', 'all']).default('patient'),
+  subject: z.string().trim().min(3).max(150),
+  message: z.string().trim().min(5).max(2000),
+  sendEmail: z.boolean().optional().default(false),
+}).strict();
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time like 11:00 or 20:00.');
+export const scheduleRuleSchema = z.object({
+  therapistId: objectId,
+  label: z.string().trim().min(2).max(100).default('Weekly schedule'),
+  daysOfWeek: z.array(z.coerce.number().int().min(0).max(6)).min(1, 'Select at least one day.'),
+  startTimeStr: hhmm,
+  endTimeStr: hhmm,
+  slotMinutes: z.coerce.number().int().min(15).max(240).default(40),
+  breakMinutes: z.coerce.number().int().min(0).max(240).default(20),
+  sessionType: z.enum(['online', 'clinic', 'both']).default('both'),
+  weeksAhead: z.coerce.number().int().min(1).max(26).default(8),
+  active: z.boolean().default(true),
+}).strict().refine((v) => v.endTimeStr > v.startTimeStr, {
+  message: 'End time must be after start time.', path: ['endTimeStr'],
+});
+
+export const scheduleRuleUpdateSchema = z.object({
+  label: z.string().trim().min(2).max(100).optional(),
+  daysOfWeek: z.array(z.coerce.number().int().min(0).max(6)).min(1).optional(),
+  startTimeStr: hhmm.optional(),
+  endTimeStr: hhmm.optional(),
+  slotMinutes: z.coerce.number().int().min(15).max(240).optional(),
+  breakMinutes: z.coerce.number().int().min(0).max(240).optional(),
+  sessionType: z.enum(['online', 'clinic', 'both']).optional(),
+  weeksAhead: z.coerce.number().int().min(1).max(26).optional(),
+  active: z.boolean().optional(),
 }).strict();

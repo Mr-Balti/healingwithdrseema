@@ -4,8 +4,10 @@ import Button from '../common/Button.jsx';
 import Loader from '../common/Loader.jsx';
 import { Award, CheckCircle, MapPin, Video, Calendar, ShieldCheck } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency.js';
+import { useSettings } from '../../context/SettingsContext.jsx';
 
 export default function FeaturedTherapists() {
+  const { settings } = useSettings();
   const { data, loading, error } = useAsync(() => therapistService.primary(), []);
 
   if (loading) return <div className="container" style={{ padding: '2rem 0' }}><Loader label="Loading consultant profile..." /></div>;
@@ -65,7 +67,7 @@ export default function FeaturedTherapists() {
                   <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.2rem', fontSize: '0.88rem', color: 'var(--muted)' }}>
                     <li>Online Video (40 min): {formatCurrency(consultant?.onlineFee || 10000)}</li>
                     <li>Clinic Visit (40 min): {formatCurrency(consultant?.clinicFee || 10000)}</li>
-                    <li>Location: F-8 Markaz, Islamabad</li>
+                    <li>Location: {settings.clinicAddress}</li>
                   </ul>
                 </div>
               </div>

@@ -20,7 +20,7 @@ export default function ForgotPassword() {
       <ErrorMessage tone="ok">{state.ok}</ErrorMessage>
       <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
       <Button type="submit" loading={state.loading}>Send reset link</Button>
-      <p className="hint" style={{ marginTop: '1rem' }}>Development mode: the reset link is printed in the backend terminal instead of being emailed.</p>
+      <p className="hint" style={{ marginTop: '1rem' }}>If the email does not arrive in a few minutes, check your spam folder or contact the clinic on WhatsApp.</p>
     </form>
   );
 }

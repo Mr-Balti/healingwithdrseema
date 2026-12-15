@@ -7,6 +7,8 @@ const availabilitySchema = new mongoose.Schema(
     endTime: { type: Date, required: true },
     sessionType: { type: String, enum: ['online', 'clinic', 'both'], default: 'both' },
     availabilityStatus: { type: String, enum: ['available', 'reserved', 'booked', 'blocked'], default: 'available' },
+    // Set when the slot was generated from an admin weekly schedule rule.
+    sourceRuleId: { type: mongoose.Schema.Types.ObjectId, ref: 'ScheduleRule' },
   },
   { timestamps: true }
 );

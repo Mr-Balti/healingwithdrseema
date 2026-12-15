@@ -10,6 +10,7 @@ export const env = {
   mongoUri:         process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/healingwithseema',
   jwtSecret:        process.env.JWT_SECRET,
   jwtExpiresIn:     process.env.JWT_EXPIRES_IN || '7d',
+  encryptionKey:    process.env.ENCRYPTION_KEY || '',
   // In production cookies are always Secure (required for SameSite=None over HTTPS).
   cookieSecure:     process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
   // 'none' is needed only when frontend and API are on different sites. Use 'lax' when same-site.
