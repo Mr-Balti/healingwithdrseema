@@ -293,3 +293,13 @@ th { background: #F1EDE4; color: #121A21; }
 
 /* Footer */
 footer { background: #121B22 !important; }
+
+/* Circular logo everywhere (no white square box) */
+.logo-mark {
+  border-radius: 50%; overflow: hidden; background: #F8F6F1;
+  border: 1px solid rgba(180,146,90,.55);
+  box-shadow: 0 0 0 3px rgba(180,146,90,.12);
+}
+.logo-mark img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.12); mix-blend-mode: normal; filter: none; }
+.app-loader-logo img { border-radius: 50%; object-fit: cover; border: 1px solid rgba(180,146,90,.55); }
+.dash-topbar-brand img { border-radius: 50%; object-fit: cover; border: 1px solid rgba(180,146,90,.55); }

@@ -46,7 +46,7 @@ export default function Footer() {
     }}>
       {/* Top CTA Strip */}
       <div style={{
-        background: 'linear-gradient(90deg, var(--teal-strong), #0e8a96)',
+        background: 'linear-gradient(90deg, #16232E, #223544)',
         padding: '1.1rem 0',
         borderBottom: '1px solid rgba(255,255,255,0.08)',
       }}>
@@ -89,15 +89,22 @@ export default function Footer() {
             {/* Logo on dark background */}
             <div style={{ marginBottom: '1rem' }}>
               <Link to="/" aria-label="Dr. Seema home" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.75rem', textDecoration: 'none' }}>
-                <img
-                  src={settings.logoUrl || '/images/logo.webp'}
-                  alt="Dr. Seema Logo"
-                  style={{ height: '42px', width: 'auto', filter: 'brightness(1.1)' }}
-                  onError={(e) => { e.target.style.display = 'none'; }}
-                />
+                <span style={{
+                  width: 58, height: 58, borderRadius: '50%', overflow: 'hidden', flexShrink: 0,
+                  display: 'grid', placeItems: 'center', background: '#F8F6F1',
+                  border: '1px solid rgba(180,146,90,0.65)',
+                  boxShadow: '0 0 0 4px rgba(180,146,90,0.14), 0 10px 24px rgba(0,0,0,0.28)',
+                }}>
+                  <img
+                    src={settings.logoUrl || '/images/logo.webp'}
+                    alt="Dr. Seema Logo"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scale(1.12)' }}
+                    onError={(e) => { e.target.style.display = 'none'; }}
+                  />
+                </span>
                 <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
-                  <span style={{ fontWeight: 800, fontSize: '1.2rem', color: '#fff', letterSpacing: '-0.02em' }}>Healing With Dr. Seema Ahmed</span>
-                  <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.09em', textTransform: 'uppercase' }}>Consultant Clinical Psychologist | Ph.D. (UK)</span>
+                  <span style={{ fontFamily: 'var(--font-head)', fontWeight: 600, fontSize: '1.3rem', color: '#F8F6F1', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>Healing With Seema</span>
+                  <span style={{ fontSize: '0.66rem', fontWeight: 600, color: '#B4925A', letterSpacing: '0.16em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Psychological Consultancy</span>
                 </div>
               </Link>
             </div>
@@ -114,9 +121,9 @@ export default function Footer() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.3rem',
-                  background: 'rgba(255,255,255,0.08)',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  color: 'rgba(255,255,255,0.8)',
+                  background: 'rgba(180,146,90,0.10)',
+                  border: '1px solid rgba(180,146,90,0.35)',
+                  color: '#E8E4DC',
                   fontSize: '0.75rem',
                   fontWeight: 600,
                   padding: '0.25rem 0.6rem',
