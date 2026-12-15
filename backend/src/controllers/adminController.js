@@ -78,7 +78,7 @@ export const stats = asyncHandler(async (_req, res) => {
   ]);
   const toMap = (rows) => Object.fromEntries(rows.map((r) => [r._id, r.count]));
   const [settings, primary, supportOpen, todayCount] = await Promise.all([
-    Setting.findOne().select('+smtpPass').lean(),
+    Setting.findOne().select('+smtpPass +brevoApiKey').lean(),
     Therapist.findOne({ verificationStatus: 'approved' }).sort({ createdAt: 1 }).lean(),
     SupportRequest.countDocuments({ status: { $in: ['open', 'in_progress'] } }),
     Appointment.countDocuments({
@@ -96,7 +96,7 @@ export const stats = asyncHandler(async (_req, res) => {
   if (openSlots === 0) warnings.push('No open future slots — generate slots in Schedule & Slots.');
   if (!settings?.easypaisaNumber && !settings?.jazzcashNumber && !settings?.raastIban) warnings.push('No payment account configured in Settings.');
   if (!settings?.adminWhatsapp) warnings.push('Admin WhatsApp number is not set in Settings.');
-  if (!settings?.smtpHost || !settings?.smtpUser || !settings?.smtpPass) warnings.push('Email (SMTP) is not configured — signup codes, guest booking codes and patient status emails cannot be sent. Add SMTP in Clinic Settings → Email.');
+  if (!settings?.brevoApiKey && (!settings?.smtpHost || !settings?.smtpUser || !settings?.smtpPass)) warnings.push('Email is not configured — signup codes, guest booking codes and patient status emails cannot be sent. Add a Brevo API key in Clinic Settings → Email (Railway blocks Gmail SMTP).');
 
   // ── Revenue report (real payments only; test/mock excluded) ──
   const now = new Date();

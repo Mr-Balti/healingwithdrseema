@@ -19,7 +19,7 @@ async function resolveMailConfig() {
   let db = null;
   try {
     db = await Setting.findOne()
-      .select('+smtpPass smtpHost smtpPort smtpUser smtpFrom clinicName consultantName clinicAddress clinicMapUrl adminWhatsapp notifyAdminEmail sendAdminBookingCopy')
+      .select('+smtpPass +brevoApiKey smtpHost smtpPort smtpUser smtpFrom clinicName consultantName clinicAddress clinicMapUrl adminWhatsapp notifyAdminEmail sendAdminBookingCopy')
       .lean();
   } catch {
     // DB may not be ready in standalone script tests
@@ -37,6 +37,7 @@ async function resolveMailConfig() {
     smtpUser,
     smtpPass,
     smtpFrom,
+    brevoApiKey: (decryptSecret(db?.brevoApiKey) || '').trim(),
     clinicName: db?.clinicName || 'Healing With Seema',
     consultantName: db?.consultantName || 'Dr. Seema Ahmed',
     clinicAddress: db?.clinicAddress || DEFAULT_CLINIC_ADDRESS,
@@ -134,6 +135,37 @@ export async function sendEmail(to, subject, text, html) {
   if (!to) return { ok: false, error: 'Missing recipient email address.' };
 
   const { transport, cfg } = await getTransport();
+
+  // Preferred: Brevo HTTPS API (works where SMTP ports are blocked, e.g. Railway).
+  if (cfg.brevoApiKey) {
+    const fromMatch = /^(.*?)\s*<([^>]+)>$/.exec(cfg.smtpFrom || '');
+    const senderEmail = (fromMatch ? fromMatch[2] : cfg.smtpUser || '').trim();
+    const senderName = (fromMatch ? fromMatch[1].trim() : cfg.clinicName) || cfg.clinicName;
+    try {
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': cfg.brevoApiKey, 'Content-Type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          sender: { name: senderName, email: senderEmail },
+          to: [{ email: to }],
+          subject,
+          textContent: text,
+          htmlContent: html || `<pre style="font-family:sans-serif;white-space:pre-wrap">${escapeHtml(text)}</pre>`,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.message || `Brevo API error ${res.status}`;
+        console.error(`[email:brevo] Failed to send to ${to}: ${msg}`);
+        return { ok: false, error: msg };
+      }
+      console.log(`[email:brevo] Sent to ${to} | messageId: ${data.messageId}`);
+      return { ok: true, messageId: data.messageId };
+    } catch (err) {
+      console.error(`[email:brevo] Failed to send to ${to}: ${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  }
 
   if (!transport) {
     console.log(
