@@ -1,6 +1,5 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import dns from 'dns/promises';
 import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
 import appleSignin from 'apple-signin-auth';
@@ -12,17 +11,12 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendPasswordResetEmail, sendSignupOtpEmail } from '../services/notificationService.js';
 import { generateTotpSecret, verifyTotp, otpauthUrl } from '../utils/totp.js';
 import { encryptSecret, decryptSecret } from '../utils/secretBox.js';
+import { assertDeliverableEmailDomain } from '../utils/emailCheck.js';
 
 const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds
 const OTP_MAX_ATTEMPTS = 5;
-
-const BLOCKED_EMAIL_DOMAINS = new Set([
-  'example.com', 'example.org', 'example.net', 'test.com', 'fake.com', 'invalid.com',
-  'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com', 'yopmail.com',
-  'trashmail.com', 'throwawaymail.com', 'sharklasers.com', 'dispostable.com',
-]);
 
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 // Admin sessions are short-lived (12h); patients keep the configured length.
@@ -55,29 +49,6 @@ const respond = (res, user, status = 200) => {
   const token = setAuthCookie(res, user);
   res.status(status).json({ success: true, token, user: user.toSafe() });
 };
-
-/** Checks that the email domain is not disposable and actually has mail (MX) DNS records. */
-async function assertDeliverableEmailDomain(email) {
-  const domain = String(email).split('@')[1]?.toLowerCase() || '';
-  if (!domain || !domain.includes('.') || BLOCKED_EMAIL_DOMAINS.has(domain)) {
-    throw new ApiError(400, 'Please enter a real, active personal email address (disposable or test domains are not allowed).');
-  }
-  try {
-    const mx = await Promise.race([
-      dns.resolveMx(domain),
-      new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'ETIMEOUT' })), 3500)),
-    ]);
-    if (!Array.isArray(mx) || mx.length === 0) {
-      throw new ApiError(400, 'This email domain does not exist or cannot receive emails. Please enter a valid email address.');
-    }
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    if (['ENOTFOUND', 'ENODATA', 'ENXDOMAIN', 'ESERVFAIL'].includes(err?.code)) {
-      throw new ApiError(400, 'This email domain does not exist. Please check your spelling and enter a valid email address.');
-    }
-    // Transient DNS timeout (e.g. offline/firewall) — fall back to actual SMTP verification
-  }
-}
 
 /** Find-or-create for a provider that ALREADY proved ownership of a verified email. */
 async function loginVerifiedSocial({ provider, providerId, email, name }) {

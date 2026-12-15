@@ -14,6 +14,7 @@ import { escapeRegex, paginate, background, isLocalUploadUrl, DEFAULT_CLINIC_ADD
 import { newTicketNumber, releaseAppointmentSlot } from '../services/bookingService.js';
 import { refundPayment } from '../services/paymentService.js';
 import { notify, sendBookingConfirmationEmail, sendAppointmentUpdateEmail } from '../services/notificationService.js';
+import { emailStatus as emailPatientStatus } from './appointmentController.js';
 
 const CONFIRMABLE = ['pending_payment', 'pending_review'];
 const ADMIN_TRANSITIONS = {
@@ -938,6 +939,7 @@ export const decidePayment = asyncHandler(async (req, res) => {
       await Payment.updateOne({ _id: payment._id, paymentStatus: 'pending' }, { $set: { paymentStatus: 'failed', needsReview: false } });
     }
     await background(() => appointment.patientId && notify(appointment.patientId, 'payment_rejected', 'Your payment verification was rejected by administration. The slot has been released.'));
+    await emailPatientStatus(appointment, 'payment_rejected');
   }
   await audit(req, `payment.${decision}`, 'Payment', payment._id, { decision, appointmentId: payment.appointmentId });
   res.json({ success: true, payment: await Payment.findById(payment._id).lean(), appointment, emailStatus });
@@ -976,6 +978,8 @@ export const decideRefund = asyncHandler(async (req, res) => {
       Payment.updateOne({ _id: payment._id }, { $set: { refundReceiptUrl: slipUrl, refundStatus: 'refunded', refundAmount, refundedAt: new Date() } }),
       Appointment.updateOne({ _id: payment.appointmentId }, { $set: { refundReceiptUrl: slipUrl, refundStatus: 'refunded', refundAmount } }),
     ]);
+    const refundAppt = await Appointment.findById(payment.appointmentId).lean();
+    if (refundAppt) await emailPatientStatus(refundAppt, 'refunded', `Refund amount: PKR ${refundAmount.toLocaleString()}.`);
   } else {
     const r = await Payment.updateOne({ _id: payment._id, refundStatus: 'requested' }, { $set: { refundStatus: 'rejected' } });
     if (!r.modifiedCount) throw new ApiError(409, 'This refund was just updated. Please refresh.');

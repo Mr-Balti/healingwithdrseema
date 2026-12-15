@@ -20,6 +20,7 @@ export const createAppointmentSchema = z.object({
     isWhatsappSame: z.boolean().optional(),
   }).optional(),
   whatsappNotificationRequested: z.boolean().optional(),
+  emailOtp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code sent to your email.').optional(),
   notes: z.string().trim().max(1000).optional(),
 });
 
@@ -311,4 +312,9 @@ export const scheduleRuleUpdateSchema = z.object({
   sessionType: z.enum(['online', 'clinic', 'both']).optional(),
   weeksAhead: z.coerce.number().int().min(1).max(26).optional(),
   active: z.boolean().optional(),
+}).strict();
+
+export const guestEmailOtpSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Please enter a valid email address.').max(160),
+  name: z.string().trim().max(100).optional(),
 }).strict();

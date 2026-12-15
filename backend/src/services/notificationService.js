@@ -440,3 +440,43 @@ export async function sendAppointmentUpdateEmail({
 
   return sendEmail(to, subject, text, html);
 }
+
+
+const STATUS_EMAIL_COPY = {
+  pending_payment: ['Booking received — payment pending', 'We have received your booking and reserved your time. Please complete the payment and upload your payment slip so the clinic can confirm your session.'],
+  pending_review: ['Payment slip received — under review', 'We have received your payment slip. The clinic is verifying it and will confirm your session shortly.'],
+  confirmed: ['Appointment confirmed', 'Your appointment is confirmed. We look forward to seeing you.'],
+  completed: ['Session completed — thank you', 'Your session has been marked completed. Thank you for trusting us with your care.'],
+  no_show: ['Session marked as missed', 'Your session was marked as missed (no-show). Please contact the clinic if this is a mistake or to rebook.'],
+  cancelled_by_patient: ['Appointment cancelled', 'Your appointment has been cancelled as requested.'],
+  cancelled_by_therapist: ['Appointment cancelled by clinic', 'Your appointment has been cancelled by the clinic. If you already paid, a refund request has been opened.'],
+  expired: ['Booking expired', 'Your booking expired because payment was not completed in time. You can book again any time.'],
+  payment_rejected: ['Payment slip could not be verified', 'We could not verify your payment slip. Please contact the clinic on WhatsApp so we can help you complete your booking.'],
+  refunded: ['Refund processed', 'Your refund has been processed by the clinic.'],
+};
+
+/** Automatic status email to the patient at every step of the journey. */
+export async function sendStatusEmail({ to, patientName, ticketNumber, startTime, status, note }) {
+  if (!to) return { ok: false, error: 'Missing recipient.' };
+  const [title, body] = STATUS_EMAIL_COPY[status] || ['Appointment status update', `Your appointment status is now: ${status}.`];
+  const { cfg } = await getTransport();
+  const dateStr = startTime ? new Date(startTime).toLocaleString('en-PK', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi',
+  }) : '';
+  const text = `Assalam-o-Alaikum ${patientName || ''},\n\n${body}\n\nAppointment reference: ${ticketNumber || ''}${dateStr ? `\nSession time: ${dateStr} PKT` : ''}${note ? `\n\nNote: ${note}` : ''}\n\nYou can check your current status any time on our website using Track Status with your reference ID.\n\n– ${cfg.clinicName}`;
+  const html = emailLayout({
+    clinicName: cfg.clinicName,
+    title,
+    bodyHtml: `
+      <p style="font-size:15px;color:#334155;line-height:1.6;">Assalam-o-Alaikum <strong>${escapeHtml(patientName || '')}</strong>,</p>
+      <p style="font-size:15px;color:#334155;line-height:1.6;">${escapeHtml(body)}</p>
+      <p style="font-size:14px;color:#475569;background:#f8f6f1;padding:12px;border-radius:8px;border:1px solid #e5e0d5;">
+        Appointment reference: <strong>${escapeHtml(ticketNumber || '')}</strong>
+        ${dateStr ? `<br/>Session time: <strong>${escapeHtml(dateStr)} PKT</strong>` : ''}
+      </p>
+      ${note ? `<p style="font-size:14px;color:#475569;">${escapeHtml(note)}</p>` : ''}
+      <p style="font-size:13px;color:#64748b;">You can check your current status any time on our website using <strong>Track Status</strong> with your reference ID.</p>`,
+  });
+  return sendEmail(to, `${title} — ${ticketNumber || cfg.clinicName}`, text, html);
+}

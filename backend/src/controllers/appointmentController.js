@@ -8,14 +8,83 @@ import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { background, sha256, timingSafeEqualHex, DEFAULT_CLINIC_ADDRESS } from '../utils/helpers.js';
 import { reserveSlot, releaseExpiredReservations, releaseAppointmentSlot } from '../services/bookingService.js';
-import { notify, sendAppointmentUpdateEmail } from '../services/notificationService.js';
+import crypto from 'crypto';
+import GuestEmailOtp from '../models/GuestEmailOtp.js';
+import { assertDeliverableEmailDomain } from '../utils/emailCheck.js';
+import { notify, sendAppointmentUpdateEmail, sendSignupOtpEmail, sendStatusEmail } from '../services/notificationService.js';
+
+// Email the patient whenever their appointment status changes.
+export function emailStatus(appt, status, note) {
+  return background(async () => {
+    const patientUser = appt.patientId ? await User.findById(appt.patientId).select('name email').lean() : null;
+    const to = appt.guestInfo?.email || patientUser?.email;
+    if (!to) return;
+    await sendStatusEmail({
+      to,
+      patientName: appt.guestInfo?.name || patientUser?.name || 'Valued Patient',
+      ticketNumber: appt.ticketNumber || String(appt._id),
+      startTime: appt.startTime,
+      status,
+      note,
+    });
+  });
+}
 
 const THERAPIST_VISIBLE = ['confirmed', 'completed', 'no_show', 'cancelled_by_patient', 'cancelled_by_therapist'];
 const THERAPIST_FIELDS = 'professionalName profileImage clinicAddress isDemo';
 
 // ── Create ───────────────────────────────────────────────────────────────────
+// ── Guest email verification ─────────────────────────────────────────────────
+// A guest (no account) must prove the email is real: we send a 6-digit code
+// and the booking is only created when that code comes back correct.
+export const sendGuestEmailOtp = asyncHandler(async (req, res) => {
+  const email = String(req.validated.body.email || '').trim().toLowerCase();
+  const name = String(req.validated.body.name || '').trim();
+  await assertDeliverableEmailDomain(email);
+  const existing = await GuestEmailOtp.findOne({ email }).lean();
+  if (existing?.lastSentAt && Date.now() - new Date(existing.lastSentAt).getTime() < 30000) {
+    throw new ApiError(429, 'Please wait 30 seconds before requesting another code.');
+  }
+  const otp = String(crypto.randomInt(100000, 1000000));
+  await GuestEmailOtp.findOneAndUpdate(
+    { email },
+    { $set: { otpHash: sha256(otp), attempts: 0, lastSentAt: new Date(), expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+    { upsert: true }
+  );
+  const mail = await sendSignupOtpEmail(email, name || 'there', otp);
+  if (!mail.ok) {
+    await GuestEmailOtp.deleteOne({ email });
+    throw new ApiError(mail.fallback ? 503 : 400,
+      mail.fallback
+        ? 'Email service is currently unavailable. Please book via WhatsApp or contact the clinic.'
+        : 'Could not deliver the code to this email address. Please check the spelling and use a real email.');
+  }
+  res.json({ success: true, message: `A 6-digit verification code has been sent to ${email}.` });
+});
+
+async function verifyGuestEmailOtp(email, otp) {
+  const record = await GuestEmailOtp.findOne({ email });
+  if (!record || record.expiresAt < new Date()) {
+    throw new ApiError(400, 'Your email verification code has expired. Please tap "Send code" to get a new one.');
+  }
+  if (record.attempts >= 5) {
+    throw new ApiError(429, 'Too many wrong codes. Please request a new code and try again.');
+  }
+  if (!otp || sha256(String(otp).trim()) !== record.otpHash) {
+    await GuestEmailOtp.updateOne({ email }, { $inc: { attempts: 1 } });
+    throw new ApiError(400, 'The email verification code is incorrect. Please check your inbox and try again.');
+  }
+  await GuestEmailOtp.deleteOne({ email });
+}
+
 export const createAppointment = asyncHandler(async (req, res) => {
+  if (!req.user) {
+    const guest = req.validated.body.guestInfo || {};
+    if (!guest.email) throw new ApiError(400, 'Please enter your email address — your booking updates will be sent there.');
+    await verifyGuestEmailOtp(guest.email, req.validated.body.emailOtp);
+  }
   const { appointment, accessKey } = await reserveSlot({ patient: req.user, ...req.validated.body });
+  await emailStatus(appointment, 'pending_payment');
   // accessKey (guests only) is returned exactly once; the browser keeps it for this booking session.
   res.status(201).json({ success: true, appointment: shape(appointment, 'patient'), accessKey });
 });
@@ -143,6 +212,7 @@ export const therapistUpdateStatus = asyncHandler(async (req, res) => {
     updated = await Appointment.findOneAndUpdate({ _id: a._id, bookingStatus: 'confirmed' }, { $set: { bookingStatus: status } }, { new: true });
     if (!updated) throw new ApiError(409, 'This appointment was just updated. Please refresh.');
   }
+  await emailStatus(updated, status);
   res.json({ success: true, appointment: shape(updated, 'therapist') });
 });
 
@@ -195,6 +265,7 @@ export const cancelByPatient = asyncHandler(async (req, res) => {
     ]);
     a.bookingStatus = 'cancelled_by_patient';
     a.paymentStatus = 'failed';
+    await emailStatus(a, 'cancelled_by_patient');
     return res.json({ success: true, appointment: shape(a, 'patient') });
   }
 
