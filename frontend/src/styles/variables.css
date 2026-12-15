@@ -1,15 +1,15 @@
 :root {
-  --teal: #7C6BB5;
-  --teal-strong: #55468C;   /* AA contrast with white text */
-  --teal-dark: #2B2440;
-  --mint: #F0EBFA;
-  --aqua: #E9E2F7;
-  --cream: #FBF7F2;
+  --teal: #B4925A;          /* signature champagne bronze accent */
+  --teal-strong: #16232E;   /* primary brand / CTA midnight slate */
+  --teal-dark: #121A21;     /* headings deep ink */
+  --mint: #EFECE4;          /* soft tint surface */
+  --aqua: #F1EDE4;          /* secondary warm sand band */
+  --cream: #F8F6F1;         /* warm alabaster canvas */
   --white: #FFFFFF;
-  --sage: #B7A6D9;
-  --ink: #2B2440;
-  --muted: #5E5675;
-  --line: #DDD5EE;
+  --sage: #B4925A;
+  --ink: #121A21;
+  --muted: #4A5560;
+  --line: #E5E0D5;
   --danger: #A8231A;
   --danger-bg: #FCEBE9;
   --warn: #6E5200;
@@ -17,12 +17,12 @@
   --ok: #14633C;
   --ok-bg: #E3F4EA;
 
-  --font-head: 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-body: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-head: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --r-sm: 8px;
-  --r-md: 14px;
-  --r-lg: 28px;
-  --max: 1160px;
-  --shadow: 0 1px 2px rgba(43, 36, 64, 0.06), 0 8px 24px rgba(43, 36, 64, 0.06);
+  --r-md: 12px;
+  --r-lg: 16px;
+  --max: 1200px;
+  --shadow: 0 1px 2px rgba(22, 35, 46, 0.05), 0 12px 32px rgba(22, 35, 46, 0.06);
 }

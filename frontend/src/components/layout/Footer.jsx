@@ -40,7 +40,7 @@ export default function Footer() {
 
   return (
     <footer style={{
-      background: 'linear-gradient(160deg, #241C3D 0%, #2B2440 50%, #3A2F5C 100%)',
+      background: 'linear-gradient(160deg, #121B22 0%, #121B22 50%, #16232E 100%)',
       color: '#fff',
       marginTop: 'auto',
     }}>
@@ -90,7 +90,7 @@ export default function Footer() {
             <div style={{ marginBottom: '1rem' }}>
               <Link to="/" aria-label="Dr. Seema home" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.75rem', textDecoration: 'none' }}>
                 <img
-                  src="/images/logo.webp"
+                  src={settings.logoUrl || '/images/logo.webp'}
                   alt="Dr. Seema Logo"
                   style={{ height: '42px', width: 'auto', filter: 'brightness(1.1)' }}
                   onError={(e) => { e.target.style.display = 'none'; }}

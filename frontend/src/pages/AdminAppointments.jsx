@@ -411,7 +411,7 @@ export default function AdminAppointments() {
                                   type="button"
                                   disabled={actionLoading === a._id}
                                   onClick={() => handleMarkStatus(a, 'completed', 'Completed')}
-                                  style={{ background: '#55468C', color: '#fff', border: 'none', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}
+                                  style={{ background: '#16232E', color: '#fff', border: 'none', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}
                                 >
                                   Complete
                                 </button>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Sidebar from './Sidebar.jsx';
 import useAuth from '../../hooks/useAuth.js';
+import { useSettings } from '../../context/SettingsContext.jsx';
 
 const LINKS = {
   patient: [
@@ -44,6 +45,7 @@ const PANEL_TITLES = { admin: 'Admin Panel', patient: 'Patient Dashboard', thera
 
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
+  const { settings } = useSettings();
   const navigate = useNavigate();
   const onLogout = async () => { await logout(); navigate('/'); };
   return (
@@ -53,7 +55,7 @@ export default function DashboardLayout() {
           "View Site" is the one door back to the public website. */}
       <header className="dash-topbar">
         <div className="dash-topbar-brand">
-          <img src="/images/logo.webp" alt="" width="42" height="42" />
+          <img src={settings.logoUrl || '/images/logo.webp'} alt="" width="42" height="42" />
           <div>
             <strong>{PANEL_TITLES[user.role] || 'Dashboard'}</strong>
             <span>{user.name} · {user.role}</span>

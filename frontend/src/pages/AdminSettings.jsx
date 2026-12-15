@@ -97,6 +97,8 @@ export default function AdminSettings() {
           googleBusinessUrl: s.googleBusinessUrl || '',
           openingHoursText: s.openingHoursText || '',
           mapEmbedUrl: s.mapEmbedUrl || '',
+          logoUrl: s.logoUrl || '',
+          heroImageUrl: s.heroImageUrl || '',
           services: s.services || [],
           faqs: s.faqs || [],
 
@@ -194,6 +196,8 @@ export default function AdminSettings() {
         googleBusinessUrl: form.googleBusinessUrl || '',
         openingHoursText: form.openingHoursText || '',
         mapEmbedUrl: form.mapEmbedUrl || '',
+        logoUrl: form.logoUrl || '',
+        heroImageUrl: form.heroImageUrl || '',
         services: form.services.filter((s) => s.title.trim() && s.text.trim()),
         faqs: form.faqs.filter((f) => f.question.trim() && f.answer.trim()),
 
@@ -496,6 +500,23 @@ export default function AdminSettings() {
               value={form.aboutBody} onChange={set('aboutBody')} />
             <Input label="Footer about text" as="textarea" value={form.footerAboutText} onChange={set('footerAboutText')} />
 
+            <h3 style={{ marginTop: '1.5rem' }}>Logo &amp; Hero Photo</h3>
+            <p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>
+              Paste an image link to change the clinic logo (header, footer, bill, loading screen)
+              or the homepage hero photo. Leave empty to use the built-in images.
+              Tip: upload the image to Google Drive/Cloudinary/imgur and paste its direct link.
+            </p>
+            <div className="grid-2">
+              <div>
+                <Input label="Logo image link" value={form.logoUrl || ''} onChange={set('logoUrl')} placeholder="https://…/logo.png" />
+                <img src={form.logoUrl || '/images/logo.webp'} alt="Logo preview" style={{ width: 72, height: 72, objectFit: 'contain', border: '1px solid var(--line)', borderRadius: 12, background: '#fff' }} />
+              </div>
+              <div>
+                <Input label="Hero photo link (homepage doctor photo)" value={form.heroImageUrl || ''} onChange={set('heroImageUrl')} placeholder="https://…/dr-seema.jpg" />
+                <img src={form.heroImageUrl || '/images/dr-seema-hero.webp'} alt="Hero preview" style={{ width: '100%', maxWidth: 260, aspectRatio: '4/3', objectFit: 'cover', border: '1px solid var(--line)', borderRadius: 12 }} />
+              </div>
+            </div>
+
             <h3 style={{ marginTop: '1.5rem' }}>Social Links</h3>
             <p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>
               Paste your page/profile links. Icons appear in the footer and on the Contact page.
@@ -522,14 +543,14 @@ export default function AdminSettings() {
               <label style={{ fontWeight: 600 }}>
                 Primary brand colour
                 <span style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.35rem' }}>
-                  <input type="color" value={form.primaryColor || '#55468c'} onChange={set('primaryColor')} style={{ width: 52, height: 38, padding: 2 }} />
+                  <input type="color" value={form.primaryColor || '#16232e'} onChange={set('primaryColor')} style={{ width: 52, height: 38, padding: 2 }} />
                   <code>{form.primaryColor}</code>
                 </span>
               </label>
               <label style={{ fontWeight: 600 }}>
                 Accent colour
                 <span style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.35rem' }}>
-                  <input type="color" value={form.accentColor || '#7c6bb5'} onChange={set('accentColor')} style={{ width: 52, height: 38, padding: 2 }} />
+                  <input type="color" value={form.accentColor || '#b4925a'} onChange={set('accentColor')} style={{ width: 52, height: 38, padding: 2 }} />
                   <code>{form.accentColor}</code>
                 </span>
               </label>
