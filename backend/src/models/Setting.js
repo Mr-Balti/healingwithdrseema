@@ -91,8 +91,8 @@ const settingSchema = new mongoose.Schema({
   servicesSubtitle: { type: String, default: '' },
   contactTitle: { type: String, default: 'Contact & Feedback' },
   bookingTitle: { type: String, default: 'Book Your Consultation' },
-  primaryColor: { type: String, default: '#0f7a85' },
-  accentColor: { type: String, default: '#177e89' },
+  primaryColor: { type: String, default: '#55468c' },
+  accentColor: { type: String, default: '#7c6bb5' },
 
   // Social links & location display — admin adds/changes these anytime.
   // Empty = icon/link is hidden on the website.
