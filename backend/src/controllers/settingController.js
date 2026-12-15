@@ -131,7 +131,20 @@ export const testEmailDelivery = asyncHandler(async (req, res) => {
   }
   const result = await sendTestEmail(to);
   if (!result.ok) {
-    throw new ApiError(502, `Email test failed: ${result.error || 'Unknown SMTP error'}`);
+    const raw = String(result.error || '');
+    let friendly;
+    if (result.fallback || /not configured/i.test(raw)) {
+      friendly = 'SMTP details are missing. Fill in SMTP Host, Username and App Password above, press Save, then test again.';
+    } else if (/invalid login|username and password not accepted|EAUTH|535|BadCredentials/i.test(raw)) {
+      friendly = 'Gmail rejected the login. This usually means the App Password is wrong or the normal Gmail password was used. Create a fresh 16-character App Password (Google Account → Security → App passwords), paste it above, Save, and test again.';
+    } else if (/ETIMEDOUT|ECONNECTION|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|timeout/i.test(raw)) {
+      friendly = 'The server could not connect to the mail server. Check SMTP Host is smtp.gmail.com and Port is 587. If both are correct, the hosting provider may be blocking outgoing email ports.';
+    } else if (/self.signed|certificate|TLS|SSL/i.test(raw)) {
+      friendly = 'Secure connection to the mail server failed. Use Port 587 with smtp.gmail.com.';
+    } else {
+      friendly = `Email test failed: ${raw || 'unknown mail server error'}`;
+    }
+    throw new ApiError(502, friendly);
   }
   res.json({
     success: true,

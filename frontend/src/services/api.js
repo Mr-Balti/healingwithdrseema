@@ -105,6 +105,8 @@ export async function api(path, { method = 'GET', body } = {}) {
       message = 'The file or image is too large. Please choose a smaller image and try again.';
     } else if (res.status === 429) {
       message = 'Too many attempts in a short time. Please wait a few minutes and try again.';
+    } else if (res.status === 502 && !generic) {
+      message = serverMsg;
     } else if (res.status >= 500) {
       message = 'The server hit a problem while doing this. Your data is safe — please wait a moment and try again. If it keeps happening, the backend may need a redeploy (Railway → Redeploy).';
     } else if (generic) {
