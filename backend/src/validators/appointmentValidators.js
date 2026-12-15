@@ -235,6 +235,8 @@ export const settingsSchema = z.object({
   xUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
   googleBusinessUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
   openingHoursText: z.string().trim().max(120).optional(),
+  logoUrl: z.string().trim().max(1000).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
+  heroImageUrl: z.string().trim().max(1000).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
   mapEmbedUrl: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\//i.test(v), 'Enter a full link starting with https://').optional(),
 
   smtpHost: z.string().trim().max(150).optional(),

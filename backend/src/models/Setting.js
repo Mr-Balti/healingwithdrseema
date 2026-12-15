@@ -91,8 +91,8 @@ const settingSchema = new mongoose.Schema({
   servicesSubtitle: { type: String, default: '' },
   contactTitle: { type: String, default: 'Contact & Feedback' },
   bookingTitle: { type: String, default: 'Book Your Consultation' },
-  primaryColor: { type: String, default: '#55468c' },
-  accentColor: { type: String, default: '#7c6bb5' },
+  primaryColor: { type: String, default: '#16232e' },
+  accentColor: { type: String, default: '#b4925a' },
 
   // Social links & location display — admin adds/changes these anytime.
   // Empty = icon/link is hidden on the website.
@@ -105,6 +105,8 @@ const settingSchema = new mongoose.Schema({
   googleBusinessUrl: { type: String, default: '' },
   openingHoursText: { type: String, default: 'Mon–Sat 10:00 AM – 8:00 PM' },
   mapEmbedUrl: { type: String, default: '' },
+  logoUrl: { type: String, default: '' },
+  heroImageUrl: { type: String, default: '' },
 
   // Editable Website Content (optional overrides; frontend uses defaults when empty)
   services: { type: [serviceItemSchema], default: [] },

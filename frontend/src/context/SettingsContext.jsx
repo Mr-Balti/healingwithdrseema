@@ -53,8 +53,8 @@ const DEFAULT_SETTINGS = {
   servicesSubtitle: '',
   contactTitle: 'Contact & Feedback',
   bookingTitle: 'Book Your Consultation',
-  primaryColor: '#55468c',
-  accentColor: '#7c6bb5',
+  primaryColor: '#16232e',
+  accentColor: '#b4925a',
   facebookUrl: '',
   instagramUrl: '',
   youtubeUrl: '',
@@ -64,17 +64,23 @@ const DEFAULT_SETTINGS = {
   googleBusinessUrl: '',
   openingHoursText: 'Mon–Sat 10:00 AM – 8:00 PM',
   mapEmbedUrl: '',
+  logoUrl: '',
+  heroImageUrl: '',
 };
 
 const SettingsContext = createContext({ settings: DEFAULT_SETTINGS, reloadSettings: async () => {} });
 
-const OLD_THEME = { primaryColor: '#0f7a85', accentColor: '#177e89' };
+const OLD_THEMES = [['#0f7a85', '#177e89'], ['#55468c', '#7c6bb5']];
 
 export function SettingsProvider({ children }) {
   const [settings, setSettings] = useState(() => {
     try {
       const cached = JSON.parse(localStorage.getItem('hws-settings') || 'null');
-      return cached ? { ...DEFAULT_SETTINGS, ...cached } : DEFAULT_SETTINGS;
+      if (!cached) return DEFAULT_SETTINGS;
+      const merged = { ...DEFAULT_SETTINGS, ...cached };
+      if (OLD_THEMES.some(([p]) => (merged.primaryColor || '').toLowerCase() === p)) merged.primaryColor = DEFAULT_SETTINGS.primaryColor;
+      if (OLD_THEMES.some(([, a]) => (merged.accentColor || '').toLowerCase() === a)) merged.accentColor = DEFAULT_SETTINGS.accentColor;
+      return merged;
     } catch { return DEFAULT_SETTINGS; }
   });
 
@@ -83,8 +89,8 @@ export function SettingsProvider({ children }) {
       const res = await api('/settings');
       if (res?.settings) {
         const fresh = { ...res.settings };
-        if ((fresh.primaryColor || '').toLowerCase() === OLD_THEME.primaryColor) fresh.primaryColor = DEFAULT_SETTINGS.primaryColor;
-        if ((fresh.accentColor || '').toLowerCase() === OLD_THEME.accentColor) fresh.accentColor = DEFAULT_SETTINGS.accentColor;
+        if (OLD_THEMES.some(([p]) => (fresh.primaryColor || '').toLowerCase() === p)) fresh.primaryColor = DEFAULT_SETTINGS.primaryColor;
+        if (OLD_THEMES.some(([, a]) => (fresh.accentColor || '').toLowerCase() === a)) fresh.accentColor = DEFAULT_SETTINGS.accentColor;
         setSettings((prev) => {
           const merged = { ...prev, ...fresh };
           try { localStorage.setItem('hws-settings', JSON.stringify(merged)); } catch { /* private mode */ }

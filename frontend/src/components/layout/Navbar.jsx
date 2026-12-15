@@ -13,7 +13,7 @@ export function Logo() {
     <Link to="/" className="logo" aria-label="Dr. Seema Psychological Consultancy home">
       <span className="logo-mark">
         <img
-          src="/images/logo.webp"
+          src={settings.logoUrl || '/images/logo.webp'}
           alt=""
           aria-hidden="true"
           decoding="async"
@@ -23,7 +23,7 @@ export function Logo() {
       <span className="logo-divider" aria-hidden="true" />
       <span className="logo-text">
         <span className="logo-name">{settings.clinicName || 'Dr. Seema'}</span>
-        <span className="logo-sub"><span className="logo-dot" />{settings.consultantTitle || 'Psychological Consultant'}</span>
+        <span className="logo-sub">Psychological Consultancy</span>
       </span>
     </Link>
   );

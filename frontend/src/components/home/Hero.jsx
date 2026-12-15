@@ -13,8 +13,8 @@ export default function Hero() {
     <section className="hero" aria-labelledby="hero-title">
       <div className="container hero-grid">
         <div className="hero-text">
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.3rem 0.8rem', background: '#fff', borderRadius: '999px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--teal-strong)', marginBottom: '1.25rem', boxShadow: '0 2px 6px rgba(0,0,0,0.05)' }}>
-            <Award size={15} /> {settings.heroBadgeText || `${consultant} · ${title}`}
+          <div className="hero-eyebrow">
+            {settings.heroBadgeText || `${consultant} · ${title}`}
           </div>
           <h1 id="hero-title" style={{ marginBottom: '1rem' }}>
             {settings.heroTitle || 'Restore Emotional Balance & Inner Calm.'}
@@ -27,14 +27,15 @@ export default function Hero() {
             <Button to="/book">{settings.heroPrimaryButtonText || 'Book Consultation'}</Button>
             <Button to="/about" variant="secondary">{settings.heroSecondaryButtonText || `About ${consultant}`}</Button>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', fontSize: '0.9rem', color: 'var(--teal-dark)', fontWeight: 600 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}><ShieldCheck size={16} color="var(--teal-strong)" /> 100% Confidential</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}><Clock size={16} color="var(--teal-strong)" /> {duration}-Min Private Sessions</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}><Award size={16} color="var(--teal-strong)" /> Ph.D. Trauma Specialist (UK)</span>
+          <div className="hero-trust">
+            <span><ShieldCheck size={16} /> 100% Confidential</span>
+            <span><Clock size={16} /> {duration}-Min Private Sessions</span>
+            <span><Award size={16} /> Ph.D. Trauma Specialist (UK)</span>
           </div>
         </div>
         <div className="hero-media">
-          <ImageWithFallback src="/images/dr-seema-hero.webp" loading="eager" fetchPriority="high" width="720" height="860" alt="Dr. Seema Ahmed, clinical psychologist, in her Islamabad clinic" fallback={<Brain size={96} strokeWidth={1.25} aria-hidden="true" />} />
+          <ImageWithFallback src={settings.heroImageUrl || "/images/dr-seema-hero.webp"} loading="eager" fetchPriority="high" width="720" height="860" alt="Dr. Seema Ahmed, clinical psychologist, in her Islamabad clinic" fallback={<Brain size={96} strokeWidth={1.25} aria-hidden="true" />} />
+          <span className="hero-caption">{consultant}, Ph.D. (UK)</span>
         </div>
       </div>
     </section>

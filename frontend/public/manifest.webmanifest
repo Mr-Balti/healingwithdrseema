@@ -5,6 +5,6 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#55468C",
+  "theme_color": "#16232E",
   "icons": [{ "src": "/images/logo.webp", "sizes": "512x512", "type": "image/webp" }]
 }

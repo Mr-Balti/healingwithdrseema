@@ -68,7 +68,7 @@ export default function Invoice({ appointment: a, payment: p, settings = {} }) {
     <section className="invoice-sheet" aria-label={`Invoice ${invoiceNo}`}>
       <header className="invoice-head">
         <div className="invoice-brand">
-          <img src="/images/logo.webp" alt="" className="invoice-logo" />
+          <img src={settings.logoUrl || '/images/logo.webp'} alt="" className="invoice-logo" />
           <div>
             <strong>{settings.clinicName || 'Healing With Seema'}</strong>
             <span>{settings.consultantTitle || 'Consultant Clinical Psychologist'}</span>
