@@ -107,6 +107,8 @@ const settingSchema = new mongoose.Schema({
   mapEmbedUrl: { type: String, default: '' },
   logoUrl: { type: String, default: '' },
   heroImageUrl: { type: String, default: '' },
+  profileImageUrl: { type: String, default: '' },
+  backgroundImageUrl: { type: String, default: '' },
 
   // Editable Website Content (optional overrides; frontend uses defaults when empty)
   services: { type: [serviceItemSchema], default: [] },

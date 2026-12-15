@@ -350,3 +350,10 @@ a { color: #16232E; }
 a:hover { color: #8C6F3E; }
 .btn-secondary, a.btn-secondary { color: #16232E; }
 .btn-secondary:hover, a.btn-secondary:hover { color: #16232E; background: #fff; }
+
+/* Long buttons wrap neatly instead of overflowing on mobile */
+.btn { white-space: normal; text-align: center; max-width: 100%; line-height: 1.35; }
+.nav-links .btn, .mobile-book-cta { white-space: nowrap; }
+@media (max-width: 560px) {
+  .btn { padding: .8rem 1.1rem; font-size: .98rem; }
+}

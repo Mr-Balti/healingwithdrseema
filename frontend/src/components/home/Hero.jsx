@@ -10,7 +10,15 @@ export default function Hero() {
   const title = settings.consultantTitle || 'Consultant Clinical Psychologist | Ph.D. (UK)';
 
   return (
-    <section className="hero" aria-labelledby="hero-title">
+    <section
+      className="hero"
+      aria-labelledby="hero-title"
+      style={settings.backgroundImageUrl ? {
+        backgroundImage: `linear-gradient(rgba(248,246,241,.88), rgba(248,246,241,.94)), url(${settings.backgroundImageUrl})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      } : undefined}
+    >
       <div className="container hero-grid">
         <div className="hero-text">
           <div className="hero-eyebrow">

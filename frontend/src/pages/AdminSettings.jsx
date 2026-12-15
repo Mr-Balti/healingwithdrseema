@@ -8,6 +8,7 @@ import { FAQS as DEFAULT_FAQS } from '../components/home/FAQ.jsx';
 import Loader from '../components/common/Loader.jsx';
 import ErrorMessage from '../components/common/ErrorMessage.jsx';
 import Input from '../components/common/Input.jsx';
+import ImageUploadField from '../components/admin/ImageUploadField.jsx';
 import Button from '../components/common/Button.jsx';
 import { SlidersHorizontal, CreditCard, Building2, Mail, Plus, Trash2, Send, Save } from 'lucide-react';
 
@@ -99,6 +100,8 @@ export default function AdminSettings() {
           mapEmbedUrl: s.mapEmbedUrl || '',
           logoUrl: s.logoUrl || '',
           heroImageUrl: s.heroImageUrl || '',
+          profileImageUrl: s.profileImageUrl || '',
+          backgroundImageUrl: s.backgroundImageUrl || '',
           services: s.services || [],
           faqs: s.faqs || [],
 
@@ -198,6 +201,8 @@ export default function AdminSettings() {
         mapEmbedUrl: form.mapEmbedUrl || '',
         logoUrl: form.logoUrl || '',
         heroImageUrl: form.heroImageUrl || '',
+        profileImageUrl: form.profileImageUrl || '',
+        backgroundImageUrl: form.backgroundImageUrl || '',
         services: form.services.filter((s) => s.title.trim() && s.text.trim()),
         faqs: form.faqs.filter((f) => f.question.trim() && f.answer.trim()),
 
@@ -500,21 +505,25 @@ export default function AdminSettings() {
               value={form.aboutBody} onChange={set('aboutBody')} />
             <Input label="Footer about text" as="textarea" value={form.footerAboutText} onChange={set('footerAboutText')} />
 
-            <h3 style={{ marginTop: '1.5rem' }}>Logo &amp; Hero Photo</h3>
+            <h3 style={{ marginTop: '1.5rem' }}>Logo &amp; Photos</h3>
             <p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>
-              Paste an image link to change the clinic logo (header, footer, bill, loading screen)
-              or the homepage hero photo. Leave empty to use the built-in images.
-              Tip: upload the image to Google Drive/Cloudinary/imgur and paste its direct link.
+              Drag &amp; drop an image (or click to choose a file) for the logo, homepage hero photo,
+              Dr. Seema's profile photo and the homepage background. Images are resized automatically —
+              just press Save after choosing.
             </p>
             <div className="grid-2">
-              <div>
-                <Input label="Logo image link" value={form.logoUrl || ''} onChange={set('logoUrl')} placeholder="https://…/logo.png" />
-                <img src={form.logoUrl || '/images/logo.webp'} alt="Logo preview" style={{ width: 72, height: 72, objectFit: 'contain', border: '1px solid var(--line)', borderRadius: 12, background: '#fff' }} />
-              </div>
-              <div>
-                <Input label="Hero photo link (homepage doctor photo)" value={form.heroImageUrl || ''} onChange={set('heroImageUrl')} placeholder="https://…/dr-seema.jpg" />
-                <img src={form.heroImageUrl || '/images/dr-seema-hero.webp'} alt="Hero preview" style={{ width: '100%', maxWidth: 260, aspectRatio: '4/3', objectFit: 'cover', border: '1px solid var(--line)', borderRadius: 12 }} />
-              </div>
+              <ImageUploadField label="Clinic logo" round maxSize={512}
+                value={form.logoUrl || ''} fallback="/images/logo.webp"
+                onChange={(v) => setForm((f) => ({ ...f, logoUrl: v }))} />
+              <ImageUploadField label="Hero photo (homepage)" maxSize={1400}
+                value={form.heroImageUrl || ''} fallback="/images/dr-seema-hero.webp"
+                onChange={(v) => setForm((f) => ({ ...f, heroImageUrl: v }))} />
+              <ImageUploadField label="Dr. Seema profile photo" round maxSize={800}
+                value={form.profileImageUrl || ''} fallback="/images/dr-seema.jpg"
+                onChange={(v) => setForm((f) => ({ ...f, profileImageUrl: v }))} />
+              <ImageUploadField label="Homepage background image" maxSize={1600}
+                value={form.backgroundImageUrl || ''} fallback="/images/dr-seema-hero.webp"
+                onChange={(v) => setForm((f) => ({ ...f, backgroundImageUrl: v }))} />
             </div>
 
             <h3 style={{ marginTop: '1.5rem' }}>Social Links</h3>

@@ -66,6 +66,8 @@ const DEFAULT_SETTINGS = {
   mapEmbedUrl: '',
   logoUrl: '',
   heroImageUrl: '',
+  profileImageUrl: '',
+  backgroundImageUrl: '',
 };
 
 const SettingsContext = createContext({ settings: DEFAULT_SETTINGS, reloadSettings: async () => {} });
