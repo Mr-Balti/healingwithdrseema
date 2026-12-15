@@ -110,6 +110,7 @@ export default function AdminSettings() {
           smtpPort: s.smtpPort || 587,
           smtpUser: s.smtpUser || '',
           smtpPass: '',
+          brevoApiKey: '',
           smtpFrom: s.smtpFrom || '',
           notifyAdminEmail: s.notifyAdminEmail || '',
           sendAdminBookingCopy: Boolean(s.sendAdminBookingCopy),
@@ -210,6 +211,7 @@ export default function AdminSettings() {
         smtpPort: Number(form.smtpPort) || 587,
         smtpUser: form.smtpUser,
         ...(form.smtpPass ? { smtpPass: form.smtpPass } : {}),
+        ...(form.brevoApiKey ? { brevoApiKey: form.brevoApiKey } : {}),
         smtpFrom: form.smtpFrom,
         notifyAdminEmail: form.notifyAdminEmail,
         sendAdminBookingCopy: Boolean(form.sendAdminBookingCopy),
@@ -217,7 +219,7 @@ export default function AdminSettings() {
 
       const res = await adminService.updateSettings(payload);
       if (res?.settings) {
-        setForm((prev) => ({ ...prev, smtpPass: '', hasSmtpPass: Boolean(res.settings.hasSmtpPass) }));
+        setForm((prev) => ({ ...prev, smtpPass: '', brevoApiKey: '', hasSmtpPass: Boolean(res.settings.hasSmtpPass), hasBrevoApiKey: Boolean(res.settings.hasBrevoApiKey) }));
       }
       await reloadSettings();
       toast.success('All clinic settings saved and applied across the website!');
@@ -581,7 +583,23 @@ export default function AdminSettings() {
               </span>
             </div>
 
+            <div style={{ background: '#F1EDE4', border: '1px solid #E5E0D5', padding: '1rem', borderRadius: 'var(--r-sm)', marginBottom: '1.25rem', fontSize: '0.92rem' }}>
+              <strong>Recommended (Railway blocks Gmail SMTP): Brevo email API — free.</strong>
+              <ol style={{ margin: '.5rem 0 0', paddingLeft: '1.2rem', lineHeight: 1.7 }}>
+                <li>Create a free account at <strong>brevo.com</strong> with your clinic Gmail.</li>
+                <li>In Brevo, verify your sender email (Settings → Senders → Add sender).</li>
+                <li>Go to Brevo Settings → SMTP &amp; API → API Keys → Generate a new API key.</li>
+                <li>Paste that key below, keep <strong>SMTP Username / Email</strong> as your verified sender email, press Save, then Send Test Email.</li>
+              </ol>
+            </div>
             <div className="grid-2">
+              <Input
+                label={form.hasBrevoApiKey ? 'Brevo API Key (saved — enter only to replace)' : 'Brevo API Key (recommended)'}
+                type="password"
+                value={form.brevoApiKey}
+                onChange={set('brevoApiKey')}
+                placeholder={form.hasBrevoApiKey ? '••••••••••••' : 'xkeysib-…'}
+              />
               <Input label="SMTP Host Override" value={form.smtpHost} onChange={set('smtpHost')} placeholder="smtp.gmail.com" />
               <Input label="SMTP Port" type="number" value={form.smtpPort} onChange={set('smtpPort')} placeholder="587" />
               <Input label="SMTP Username / Email" value={form.smtpUser} onChange={set('smtpUser')} placeholder="clinic@gmail.com" />

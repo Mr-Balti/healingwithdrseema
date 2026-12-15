@@ -120,6 +120,7 @@ const settingSchema = new mongoose.Schema({
   smtpUser: { type: String, default: '' },
   smtpPass: { type: String, default: '', select: false },
   smtpFrom: { type: String, default: '' },
+  brevoApiKey: { type: String, default: '', select: false },
   notifyAdminEmail: { type: String, default: '' },
   sendAdminBookingCopy: { type: Boolean, default: false },
 }, { timestamps: true });

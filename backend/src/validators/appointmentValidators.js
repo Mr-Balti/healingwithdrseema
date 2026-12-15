@@ -247,6 +247,7 @@ export const settingsSchema = z.object({
   smtpUser: z.string().trim().max(160).optional(),
   smtpPass: z.string().max(200).optional(),
   smtpFrom: z.string().trim().max(200).optional(),
+  brevoApiKey: z.string().trim().max(200).optional(),
   notifyAdminEmail: z.string().trim().max(160).optional(),
   sendAdminBookingCopy: z.boolean().optional(),
 }).strict();

@@ -55,18 +55,19 @@ export const getSettings = asyncHandler(async (_req, res) => {
 
 // Admin-only: includes masked SMTP status (never returns raw smtpPass).
 export const getAdminSettings = asyncHandler(async (_req, res) => {
-  let doc = await Setting.findOne().select('+smtpPass').lean();
+  let doc = await Setting.findOne().select('+smtpPass +brevoApiKey').lean();
   if (!doc) doc = (await Setting.create({})).toObject();
 
   const hasDbPass = Boolean(doc.smtpPass);
   const hasEnvSmtp = Boolean(env.smtpHost && env.smtpUser && env.smtpPass);
-  const { smtpPass: _omit, ...safe } = doc;
+  const { smtpPass: _omit, brevoApiKey: _omit2, ...safe } = doc;
 
   res.json({
     success: true,
     settings: {
       ...safe,
       hasSmtpPass: hasDbPass,
+      hasBrevoApiKey: Boolean(doc.brevoApiKey),
       envSmtpConfigured: hasEnvSmtp,
       envSmtpUser: env.smtpUser ? env.smtpUser : '',
       envSmtpHost: env.smtpHost ? env.smtpHost : '',
@@ -80,8 +81,10 @@ export const updateSettings = asyncHandler(async (req, res) => {
   // Never overwrite saved SMTP password with empty string unless explicitly clearing? Leave unchanged if blank.
   if (payload.smtpPass === '') delete payload.smtpPass;
   else if (payload.smtpPass) payload.smtpPass = encryptSecret(payload.smtpPass); // never store plain
+  if (payload.brevoApiKey === '') delete payload.brevoApiKey;
+  else if (payload.brevoApiKey) payload.brevoApiKey = encryptSecret(payload.brevoApiKey);
 
-  let settings = await Setting.findOne().select('+smtpPass');
+  let settings = await Setting.findOne().select('+smtpPass +brevoApiKey');
   if (!settings) settings = new Setting(payload);
   else settings.set(payload);
   await settings.save();
@@ -115,12 +118,14 @@ export const updateSettings = asyncHandler(async (req, res) => {
 
   const out = settings.toObject();
   const hasSmtpPass = Boolean(out.smtpPass);
+  const hasBrevoApiKey = Boolean(out.brevoApiKey);
   delete out.smtpPass;
+  delete out.brevoApiKey;
 
   res.json({
     success: true,
     message: 'Settings updated successfully!',
-    settings: { ...out, hasSmtpPass },
+    settings: { ...out, hasSmtpPass, hasBrevoApiKey },
   });
 });
 
@@ -139,6 +144,8 @@ export const testEmailDelivery = asyncHandler(async (req, res) => {
       friendly = 'Gmail rejected the login. This usually means the App Password is wrong or the normal Gmail password was used. Create a fresh 16-character App Password (Google Account → Security → App passwords), paste it above, Save, and test again.';
     } else if (/ETIMEDOUT|ECONNECTION|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|timeout/i.test(raw)) {
       friendly = 'The server could not connect to the mail server. Check SMTP Host is smtp.gmail.com and Port is 587. If both are correct, the hosting provider may be blocking outgoing email ports.';
+    } else if (/brevo|api.key|unauthorized|sender|not.*verif/i.test(raw)) {
+      friendly = `Brevo rejected the email: ${raw}. Check the Brevo API key is correct and the sender email (SMTP Username / From) is verified in Brevo → Senders.`;
     } else if (/self.signed|certificate|TLS|SSL/i.test(raw)) {
       friendly = 'Secure connection to the mail server failed. Use Port 587 with smtp.gmail.com.';
     } else {
