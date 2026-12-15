@@ -15,6 +15,9 @@ const userSchema = new mongoose.Schema(
     resetTokenExpires: { type: Date, select: false },
     // Bump to invalidate every JWT issued before (password reset, forced logout).
     tokenVersion: { type: Number, default: 0, select: true },
+    // Admin two-factor authentication (TOTP). Secret is encrypted at rest.
+    totpSecret: { type: String, select: false },
+    totpEnabled: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
@@ -28,6 +31,7 @@ userSchema.methods.toSafe = function () {
     role: this.role,
     accountStatus: this.accountStatus,
     emailVerified: this.emailVerified,
+    totpEnabled: Boolean(this.totpEnabled),
   };
 };
 

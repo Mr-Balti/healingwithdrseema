@@ -8,7 +8,8 @@ export default function SessionType({ therapist, value, onChange }) {
   const duration = settings.sessionDurationMinutes || 40;
   const onlineFee = therapist.onlineFee > 0 ? therapist.onlineFee : (settings.onlineFee || 0);
   const clinicFee = therapist.clinicFee > 0 ? therapist.clinicFee : (settings.clinicFee || 0);
-  const clinicAddress = therapist.clinicAddress || settings.clinicAddress;
+  const rawAddress = therapist.clinicAddress || settings.clinicAddress;
+  const clinicAddress = rawAddress && !/xyz/i.test(rawAddress) ? rawAddress : '';
 
   const canOnline = settings.onlineEnabled !== false && onlineFee > 0;
   const canClinic = settings.clinicEnabled !== false && clinicFee > 0 && Boolean(clinicAddress);
@@ -45,6 +46,21 @@ export default function SessionType({ therapist, value, onChange }) {
           </span>
         </button>
       </div>
+      {!canOnline && !canClinic && (
+        <div className="alert alert-warn" role="alert" style={{ marginTop: '1rem', alignItems: 'flex-start' }}>
+          <div>
+            <strong>Online booking is temporarily unavailable.</strong>
+            <p style={{ margin: '.3rem 0 .6rem' }}>
+              Consultation modes are being updated by the clinic. You can still book directly —
+              message us on WhatsApp and we will reserve your slot manually.
+            </p>
+            <a className="btn btn-primary btn-sm" target="_blank" rel="noopener noreferrer"
+              href={`https://wa.me/${settings.adminWhatsapp || '923408013664'}?text=${encodeURIComponent('Assalam-o-Alaikum, I want to book a consultation with Dr. Seema.')}`}>
+              📱 Book on WhatsApp
+            </a>
+          </div>
+        </div>
+      )}
     </fieldset>
   );
 }

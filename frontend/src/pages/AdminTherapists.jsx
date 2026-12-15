@@ -150,6 +150,12 @@ export default function AdminTherapists() {
                 {t.verificationStatus !== 'approved' && <Button size="sm" onClick={() => decide(t, 'approved')}>Approve</Button>}
                 {t.verificationStatus !== 'rejected' && <Button size="sm" variant="secondary" onClick={() => decide(t, 'rejected')}>Reject</Button>}
                 {t.verificationStatus === 'approved' && <Button size="sm" variant="ghost" onClick={() => decide(t, 'suspended')}>Suspend</Button>}
+                <Button size="sm" variant="ghost" onClick={async () => {
+                  const ok = await confirm({ title: 'Delete Consultant?', message: `Permanently delete ${t.professionalName}'s profile and unbooked slots?`, confirmText: 'Delete', tone: 'danger' });
+                  if (!ok) return;
+                  try { await adminService.deleteTherapist(t._id); toast.success('Consultant deleted.'); reload(); }
+                  catch (err) { toast.error(err.message); }
+                }}>Delete</Button>
               </div>
             </div>
           ))}

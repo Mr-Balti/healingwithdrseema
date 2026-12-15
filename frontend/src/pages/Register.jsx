@@ -269,6 +269,16 @@ function RegisterContent() {
           placeholder="Re-enter your password"
         />
 
+        <label style={{ display: 'flex', gap: '.55rem', alignItems: 'flex-start', fontSize: '.9rem', margin: '.5rem 0 1rem', cursor: 'pointer' }}>
+          <input type="checkbox" required style={{ marginTop: 3 }} />
+          <span>
+            I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a>,{' '}
+            <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> and{' '}
+            <a href="/refund-policy" target="_blank" rel="noopener noreferrer">Cancellation &amp; Refund Policy</a>,
+            and I understand this is an outpatient service, not an emergency service.
+          </span>
+        </label>
+
         <Button type="submit" loading={state.loading} style={{ width: '100%', marginTop: '0.5rem' }}>
           Send Verification Code &amp; Continue
         </Button>

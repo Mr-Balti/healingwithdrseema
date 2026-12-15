@@ -10,6 +10,20 @@ export default function PatientProfile() {
   const { user, setUser } = useAuth();
   const [f, setF] = useState({ name: user.name, phone: user.phone || '' });
   const [state, setState] = useState({ loading: false, error: '', ok: '' });
+  const [pw, setPw] = useState({ currentPassword: '', newPassword: '', confirm: '' });
+  const [pwState, setPwState] = useState({ loading: false, error: '', ok: '' });
+
+  const changePassword = async (e) => {
+    e.preventDefault();
+    if (pw.newPassword !== pw.confirm) return setPwState({ loading: false, error: 'New passwords do not match.', ok: '' });
+    setPwState({ loading: true, error: '', ok: '' });
+    try {
+      const r = await authService.changePassword({ currentPassword: pw.currentPassword, newPassword: pw.newPassword });
+      if (r.token) { const { tokenStore } = await import('../services/api.js'); tokenStore.set(r.token); }
+      setPw({ currentPassword: '', newPassword: '', confirm: '' });
+      setPwState({ loading: false, error: '', ok: 'Password changed. Other devices have been signed out.' });
+    } catch (err) { setPwState({ loading: false, error: err.message, ok: '' }); }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -137,6 +151,19 @@ export default function PatientProfile() {
           </Button>
         </form>
       </div>
+      <form className="form-card" onSubmit={changePassword} style={{ marginTop: '1.5rem', maxWidth: 560 }}>
+        <h2 style={{ marginTop: 0 }}>Change Password</h2>
+        <ErrorMessage>{pwState.error}</ErrorMessage>
+        <ErrorMessage tone="ok">{pwState.ok}</ErrorMessage>
+        <Input label="Current Password" type="password" autoComplete="current-password" required
+          value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />
+        <Input label="New Password" type="password" autoComplete="new-password" required minLength={8}
+          hint="At least 8 characters with a letter and a number."
+          value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />
+        <Input label="Confirm New Password" type="password" autoComplete="new-password" required
+          value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
+        <Button type="submit" size="sm" loading={pwState.loading}>Change Password</Button>
+      </form>
     </>
   );
 }

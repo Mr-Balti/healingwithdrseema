@@ -7,6 +7,9 @@ const supportSchema = new mongoose.Schema(
     subject: { type: String, required: true, trim: true, maxlength: 150 },
     message: { type: String, required: true, trim: true, maxlength: 2000 },
     status: { type: String, enum: ['open', 'in_progress', 'resolved'], default: 'open' },
+    reply: { type: String, trim: true, maxlength: 3000 },
+    repliedAt: Date,
+    repliedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

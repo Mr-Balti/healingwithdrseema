@@ -10,6 +10,8 @@ import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendPasswordResetEmail, sendSignupOtpEmail } from '../services/notificationService.js';
+import { generateTotpSecret, verifyTotp, otpauthUrl } from '../utils/totp.js';
+import { encryptSecret, decryptSecret } from '../utils/secretBox.js';
 
 const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -22,23 +24,26 @@ const BLOCKED_EMAIL_DOMAINS = new Set([
   'trashmail.com', 'throwawaymail.com', 'sharklasers.com', 'dispostable.com',
 ]);
 
-const cookieOptions = () => ({
+const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+// Admin sessions are short-lived (12h); patients keep the configured length.
+const sessionMs = (user) => (user?.role === 'admin' ? TWELVE_HOURS : SEVEN_DAYS);
+const cookieOptions = (user) => ({
   httpOnly: true,
   secure: env.cookieSecure,
   sameSite: env.cookieSameSite,
-  maxAge: SEVEN_DAYS,
+  maxAge: sessionMs(user),
   path: '/',
 });
 
 const signToken = (user) =>
   jwt.sign({ sub: user._id.toString(), tv: user.tokenVersion || 0 }, env.jwtSecret, {
     algorithm: 'HS256',
-    expiresIn: env.jwtExpiresIn,
+    expiresIn: user.role === 'admin' ? '12h' : env.jwtExpiresIn,
   });
 
 const setAuthCookie = (res, user) => {
   const token = signToken(user);
-  res.cookie('token', token, cookieOptions());
+  res.cookie('token', token, cookieOptions(user));
   return token;
 };
 
@@ -220,12 +225,70 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-  const { email, password } = req.validated.body;
-  const user = await User.findOne({ email }).select('+passwordHash');
+  const { email, password, totpCode } = req.validated.body;
+  const user = await User.findOne({ email }).select('+passwordHash +totpSecret');
   const ok = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
   if (!user || !user.passwordHash || !ok) throw new ApiError(401, 'Incorrect email or password.');
   if (user.accountStatus !== 'active') throw new ApiError(403, 'This account is not active. Please contact support.');
+  if (user.totpEnabled) {
+    if (!totpCode) throw new ApiError(401, 'Two-factor authentication code required. Enter the 6-digit code from your authenticator app.');
+    if (!verifyTotp(decryptSecret(user.totpSecret), totpCode)) {
+      throw new ApiError(401, 'Incorrect two-factor authentication code. Please try again.');
+    }
+  }
   respond(res, user);
+});
+
+// ── Admin two-factor authentication ──────────────────────────────────────────
+export const totpStatus = asyncHandler(async (req, res) => {
+  res.json({ success: true, totpEnabled: Boolean(req.user.totpEnabled) });
+});
+
+export const totpSetup = asyncHandler(async (req, res) => {
+  if (req.user.role !== 'admin') throw new ApiError(403, 'Two-factor setup is for admin accounts.');
+  const secret = generateTotpSecret();
+  const user = await User.findById(req.user._id).select('+totpSecret');
+  user.totpSecret = encryptSecret(secret);
+  user.totpEnabled = false; // becomes true only after the first code verifies
+  await user.save();
+  res.json({ success: true, secret, otpauthUrl: otpauthUrl(secret, user.email) });
+});
+
+export const totpEnable = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select('+totpSecret');
+  if (!user.totpSecret) throw new ApiError(400, 'Start two-factor setup first.');
+  if (!verifyTotp(decryptSecret(user.totpSecret), req.validated.body.code)) {
+    throw new ApiError(400, 'That code does not match. Check your authenticator app and try again.');
+  }
+  user.totpEnabled = true;
+  await user.save();
+  res.json({ success: true, totpEnabled: true, message: 'Two-factor authentication is now ON for your admin account.' });
+});
+
+export const totpDisable = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select('+totpSecret');
+  if (!user.totpEnabled) throw new ApiError(400, 'Two-factor authentication is not enabled.');
+  if (!verifyTotp(decryptSecret(user.totpSecret), req.validated.body.code)) {
+    throw new ApiError(400, 'Enter a valid code to turn two-factor authentication off.');
+  }
+  user.totpEnabled = false;
+  user.totpSecret = undefined;
+  await user.save();
+  res.json({ success: true, totpEnabled: false });
+});
+
+// ── Change password while logged in ──────────────────────────────────────────
+export const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.validated.body;
+  const user = await User.findById(req.user._id).select('+passwordHash');
+  if (!user.passwordHash) throw new ApiError(400, 'This account signs in with Google/Apple and has no password.');
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    throw new ApiError(401, 'Current password is incorrect.');
+  }
+  user.passwordHash = await bcrypt.hash(newPassword, 12);
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
+  await user.save();
+  respond(res, user); // fresh token so this session stays logged in
 });
 
 // ── Google ───────────────────────────────────────────────────────────────────

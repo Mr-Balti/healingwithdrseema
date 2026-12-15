@@ -76,6 +76,82 @@ export const stats = asyncHandler(async (_req, res) => {
     Availability.countDocuments({ availabilityStatus: 'available', startTime: { $gt: new Date() } }),
   ]);
   const toMap = (rows) => Object.fromEntries(rows.map((r) => [r._id, r.count]));
+  const [settings, primary, supportOpen, todayCount] = await Promise.all([
+    Setting.findOne().lean(),
+    Therapist.findOne({ verificationStatus: 'approved' }).sort({ createdAt: 1 }).lean(),
+    SupportRequest.countDocuments({ status: { $in: ['open', 'in_progress'] } }),
+    Appointment.countDocuments({
+      startTime: { $gte: new Date(new Date().setHours(0, 0, 0, 0)), $lt: new Date(new Date().setHours(23, 59, 59, 999)) },
+      bookingStatus: { $in: ['confirmed', 'pending_review'] },
+    }),
+  ]);
+  const warnings = [];
+  if (!primary) warnings.push('No approved consultant profile — patients cannot book.');
+  if (settings?.onlineEnabled === false && settings?.clinicEnabled === false) warnings.push('Both Online and In-Clinic modes are OFF in Settings — booking is closed.');
+  if (!(settings?.onlineFee > 0) && !(primary?.onlineFee > 0)) warnings.push('Online fee is 0 — Online booking shows as Unavailable.');
+  if (!(settings?.clinicFee > 0) && !(primary?.clinicFee > 0)) warnings.push('Clinic fee is 0 — In-Clinic booking shows as Unavailable.');
+  const addr = primary?.clinicAddress || settings?.clinicAddress || '';
+  if (!addr || /xyz/i.test(addr)) warnings.push('Clinic address looks like placeholder text — fix it in Settings.');
+  if (openSlots === 0) warnings.push('No open future slots — generate slots in Schedule & Slots.');
+  if (!settings?.easypaisaNumber && !settings?.jazzcashNumber && !settings?.raastIban) warnings.push('No payment account configured in Settings.');
+  if (!settings?.adminWhatsapp) warnings.push('Admin WhatsApp number is not set in Settings.');
+
+  // ── Revenue report (real payments only; test/mock excluded) ──
+  const now = new Date();
+  const pktDayStart = (offsetDays = 0) => {
+    const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(now);
+    const d = new Date(`${ymd}T00:00:00+05:00`);
+    d.setUTCDate(d.getUTCDate() - offsetDays);
+    return d;
+  };
+  const paidSince = async (since) => {
+    const [row] = await Payment.aggregate([
+      { $match: { paymentStatus: 'successful', isMock: { $ne: true }, createdAt: { $gte: since } } },
+      { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]);
+    return { total: row?.total || 0, count: row?.count || 0 };
+  };
+  const [revToday, revWeek, revMonth, revAll, refundedRow, pendingRow, byMethod, dailyRows] = await Promise.all([
+    paidSince(pktDayStart(0)),
+    paidSince(pktDayStart(6)),
+    paidSince(pktDayStart(29)),
+    paidSince(new Date(0)),
+    Payment.aggregate([
+      { $match: { refundStatus: 'refunded', isMock: { $ne: true } } },
+      { $group: { _id: null, total: { $sum: '$refundAmount' }, count: { $sum: 1 } } },
+    ]),
+    Payment.aggregate([
+      { $match: { paymentStatus: 'pending', needsReview: true, isMock: { $ne: true } } },
+      { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]),
+    Payment.aggregate([
+      { $match: { paymentStatus: 'successful', isMock: { $ne: true } } },
+      { $group: { _id: '$method', total: { $sum: '$amount' }, count: { $sum: 1 } } },
+      { $sort: { total: -1 } },
+    ]),
+    Payment.aggregate([
+      { $match: { paymentStatus: 'successful', isMock: { $ne: true }, createdAt: { $gte: pktDayStart(13) } } },
+      { $group: {
+        _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Karachi' } },
+        total: { $sum: '$amount' }, count: { $sum: 1 },
+      } },
+      { $sort: { _id: 1 } },
+    ]),
+  ]);
+  const refundsTotal = refundedRow[0]?.total || 0;
+  const dailyMap = Object.fromEntries(dailyRows.map((r) => [r._id, r]));
+  const revenueReport = {
+    today: revToday, last7Days: revWeek, last30Days: revMonth, allTime: revAll,
+    refundsTotal, refundsCount: refundedRow[0]?.count || 0,
+    netAllTime: revAll.total - refundsTotal,
+    pendingReview: { total: pendingRow[0]?.total || 0, count: pendingRow[0]?.count || 0 },
+    byMethod: byMethod.map((r) => ({ method: r._id || 'unknown', total: r.total, count: r.count })),
+    daily: Array.from({ length: 14 }, (_, i) => {
+      const d = pktDayStart(13 - i);
+      const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(d);
+      return { date: key, total: dailyMap[key]?.total || 0, count: dailyMap[key]?.count || 0 };
+    }),
+  };
   res.json({
     success: true,
     users: toMap(users),
@@ -84,6 +160,10 @@ export const stats = asyncHandler(async (_req, res) => {
     revenue: revenue.map((r) => ({ isMock: r._id.isMock, currency: r._id.currency, total: r.total, count: r.count })),
     refundsPending,
     openSlots,
+    supportOpen,
+    todayCount,
+    warnings,
+    revenueReport,
   });
 });
 
@@ -477,7 +557,10 @@ async function confirmAppointment(apptId, sessionPatch = {}, approvedPaymentId) 
       ? Payment.updateOne(
           { _id: approvedPaymentId },
           { $set: { paymentStatus: 'successful', needsReview: false, verifiedAt: now } }
-        )
+        ).then(() => Payment.updateOne(
+          { _id: approvedPaymentId, receiptNumber: { $exists: false } },
+          { $set: { receiptNumber: `INV-${updated.ticketNumber || String(updated._id).slice(-6).toUpperCase()}` } },
+        ))
       : Payment.updateMany(
           { appointmentId: updated._id, paymentStatus: 'pending' },
           { $set: { paymentStatus: 'successful', needsReview: false, verifiedAt: now } }
@@ -785,9 +868,26 @@ export const createManualAppointment = asyncHandler(async (req, res) => {
 export const listPayments = asyncHandler(async (req, res) => {
   const f = {};
   if (typeof req.query.status === 'string' && req.query.status) f.paymentStatus = req.query.status;
+  if (req.query.from || req.query.to) {
+    f.createdAt = {};
+    if (req.query.from) f.createdAt.$gte = new Date(req.query.from);
+    if (req.query.to) f.createdAt.$lte = new Date(req.query.to);
+  }
+  if (typeof req.query.q === 'string' && req.query.q.trim()) {
+    const rx = new RegExp(escapeRegex(req.query.q.trim().slice(0, 60)), 'i');
+    const [users, appts] = await Promise.all([
+      User.find({ $or: [{ name: rx }, { email: rx }, { phone: rx }] }).select('_id').lean(),
+      Appointment.find({ $or: [{ ticketNumber: rx }, { 'guestInfo.name': rx }, { 'guestInfo.email': rx }, { 'guestInfo.phone': rx }] }).select('_id').lean(),
+    ]);
+    f.$or = [
+      { transactionReference: rx }, { receiptNumber: rx },
+      ...(users.length ? [{ patientId: { $in: users.map((u) => u._id) } }] : []),
+      ...(appts.length ? [{ appointmentId: { $in: appts.map((a) => a._id) } }] : []),
+    ];
+  }
   const paged = await page(Payment, f, req, [
     { path: 'patientId', select: 'name email phone' },
-    { path: 'appointmentId', select: 'guestInfo isGuest startTime sessionType ticketNumber bookingStatus paymentStatus paymentReceiptUrl amount refundReceiptUrl' },
+    { path: 'appointmentId', select: 'guestInfo isGuest startTime endTime sessionType ticketNumber bookingStatus paymentStatus paymentReceiptUrl amount currency refundReceiptUrl refundStatus refundAmount therapistId', populate: { path: 'therapistId', select: 'professionalName' } },
   ]);
   const items = paged.items.map((o) => {
     const appt = o.appointmentId;
@@ -867,10 +967,14 @@ export const decideRefund = asyncHandler(async (req, res) => {
   if (decision === 'approve') {
     const slipUrl = req.file?.publicUrl || (isLocalUploadUrl(req.body?.refundReceiptUrl) ? req.body.refundReceiptUrl : null);
     if (!slipUrl) throw new ApiError(400, 'Please attach the refund payment slip before approving.');
+    const custom = Number(req.body?.refundAmount);
+    const refundAmount = Number.isFinite(custom) && custom > 0
+      ? Math.min(custom, payment.amount)
+      : (payment.refundAmount > 0 ? payment.refundAmount : payment.amount);
     await refundPayment(payment);
     await Promise.all([
-      Payment.updateOne({ _id: payment._id }, { $set: { refundReceiptUrl: slipUrl, refundStatus: 'refunded' } }),
-      Appointment.updateOne({ _id: payment.appointmentId }, { $set: { refundReceiptUrl: slipUrl, refundStatus: 'refunded' } }),
+      Payment.updateOne({ _id: payment._id }, { $set: { refundReceiptUrl: slipUrl, refundStatus: 'refunded', refundAmount, refundedAt: new Date() } }),
+      Appointment.updateOne({ _id: payment.appointmentId }, { $set: { refundReceiptUrl: slipUrl, refundStatus: 'refunded', refundAmount } }),
     ]);
   } else {
     const r = await Payment.updateOne({ _id: payment._id, refundStatus: 'requested' }, { $set: { refundStatus: 'rejected' } });
@@ -889,4 +993,298 @@ export const auditLogs = asyncHandler(async (req, res) => {
 
 export const supportRequests = asyncHandler(async (req, res) => {
   res.json(await page(SupportRequest, {}, req));
+});
+
+// ── Full admin control: users ────────────────────────────────────────────────
+export const createUser = asyncHandler(async (req, res) => {
+  const { name, email, phone, password, role } = req.validated.body;
+  if (await User.exists({ email })) throw new ApiError(409, 'A user with this email already exists.');
+  const user = await User.create({
+    name, email, phone, role,
+    passwordHash: await bcrypt.hash(password, 12),
+    emailVerified: true, accountStatus: 'active',
+  });
+  await audit(req, 'user.create', 'User', user._id, { email, role });
+  res.status(201).json({ success: true, user: user.toSafe() });
+});
+
+export const deleteUser = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (!user) throw new ApiError(404, 'User not found.');
+  if (String(user._id) === String(req.user._id)) throw new ApiError(400, 'You cannot delete your own account.');
+  if (user.role === 'admin' && (await User.countDocuments({ role: 'admin', accountStatus: 'active' })) <= 1) {
+    throw new ApiError(400, 'This is the last active admin account and cannot be deleted.');
+  }
+  if (user.role === 'therapist') await Therapist.deleteOne({ userId: user._id });
+  await User.deleteOne({ _id: user._id });
+  await audit(req, 'user.delete', 'User', user._id, { email: user.email, role: user.role });
+  res.json({ success: true });
+});
+
+export const forceLogoutUser = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (!user) throw new ApiError(404, 'User not found.');
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
+  await user.save();
+  await audit(req, 'user.force_logout', 'User', user._id, { email: user.email });
+  res.json({ success: true, message: 'All sessions for this user have been signed out.' });
+});
+
+export const resetUserPassword = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id).select('+passwordHash');
+  if (!user) throw new ApiError(404, 'User not found.');
+  user.passwordHash = await bcrypt.hash(req.validated.body.password, 12);
+  user.tokenVersion = (user.tokenVersion || 0) + 1; // sign out everywhere
+  await user.save();
+  await audit(req, 'user.password_reset', 'User', user._id, { email: user.email });
+  res.json({ success: true, message: 'Password reset. The user must log in again with the new password.' });
+});
+
+export const deleteTherapist = asyncHandler(async (req, res) => {
+  const t = await Therapist.findById(req.params.id);
+  if (!t) throw new ApiError(404, 'Therapist not found.');
+  const future = await Appointment.countDocuments({
+    therapistId: t._id, bookingStatus: { $in: ['confirmed', 'pending_review', 'pending_payment'] },
+    startTime: { $gt: new Date() },
+  });
+  if (future) throw new ApiError(409, `This consultant has ${future} upcoming appointment(s). Cancel or move them first, or suspend the profile instead.`);
+  await Availability.deleteMany({ therapistId: t._id, availabilityStatus: { $in: ['available', 'blocked'] } });
+  await Therapist.deleteOne({ _id: t._id });
+  await audit(req, 'therapist.delete', 'Therapist', t._id, { name: t.professionalName });
+  res.json({ success: true });
+});
+
+// ── Full admin control: appointments & payments ──────────────────────────────
+export const updateAppointmentDetails = asyncHandler(async (req, res) => {
+  const appt = await Appointment.findById(req.params.id);
+  if (!appt) throw new ApiError(404, 'Appointment not found.');
+  const { patientName, patientEmail, patientPhone, amount, notes, sessionType } = req.validated.body;
+  appt.guestInfo = appt.guestInfo || {};
+  if (patientName) appt.guestInfo.name = patientName;
+  if (patientEmail) appt.guestInfo.email = patientEmail;
+  if (patientPhone) { appt.guestInfo.phone = patientPhone; appt.guestInfo.whatsappNumber = patientPhone; }
+  if (amount !== undefined) appt.amount = amount;
+  if (notes !== undefined) appt.notes = notes;
+  if (sessionType) appt.sessionType = sessionType;
+  await appt.save();
+  if (amount !== undefined) {
+    await Payment.updateMany(
+      { appointmentId: appt._id, paymentStatus: { $in: ['pending', 'successful'] } },
+      { $set: { amount } },
+    );
+  }
+  await audit(req, 'appointment.details_update', 'Appointment', appt._id, { fields: Object.keys(req.validated.body) });
+  const out = appt.toObject(); delete out.slotLock;
+  res.json({ success: true, appointment: out });
+});
+
+export const deleteAppointment = asyncHandler(async (req, res) => {
+  const appt = await Appointment.findById(req.params.id);
+  if (!appt) throw new ApiError(404, 'Appointment not found.');
+  if (appt.bookingStatus === 'confirmed' && appt.startTime > new Date()) {
+    throw new ApiError(409, 'This is an upcoming confirmed appointment. Cancel it first so the patient is notified and refunded.');
+  }
+  await Payment.deleteMany({ appointmentId: appt._id });
+  if (appt.availabilityReference) {
+    await Availability.updateOne(
+      { _id: appt.availabilityReference, availabilityStatus: { $in: ['reserved', 'booked'] } },
+      { $set: { availabilityStatus: 'available' } },
+    );
+  }
+  await Appointment.deleteOne({ _id: appt._id });
+  await audit(req, 'appointment.delete', 'Appointment', appt._id, { ticketNumber: appt.ticketNumber });
+  res.json({ success: true });
+});
+
+export const deletePayment = asyncHandler(async (req, res) => {
+  const payment = await Payment.findById(req.params.id);
+  if (!payment) throw new ApiError(404, 'Payment not found.');
+  if (payment.paymentStatus === 'successful' && payment.refundStatus !== 'refunded') {
+    throw new ApiError(409, 'A successful payment cannot be deleted (accounting record). Refund it first if needed.');
+  }
+  await Payment.deleteOne({ _id: payment._id });
+  await audit(req, 'payment.delete', 'Payment', payment._id, { amount: payment.amount });
+  res.json({ success: true });
+});
+
+// ── Support inbox management ─────────────────────────────────────────────────
+export const updateSupportRequest = asyncHandler(async (req, res) => {
+  const item = await SupportRequest.findById(req.params.id);
+  if (!item) throw new ApiError(404, 'Support message not found.');
+  const { status, reply, sendEmail: shouldEmail } = req.validated.body;
+  if (status) item.status = status;
+  let emailStatus = null;
+  if (reply) {
+    item.reply = reply;
+    item.repliedAt = new Date();
+    item.repliedBy = req.user._id;
+    if (!status) item.status = 'resolved';
+    if (shouldEmail) {
+      const { sendEmail } = await import('../services/notificationService.js');
+      const r = await sendEmail(item.email, `Re: ${item.subject}`,
+        `Assalam-o-Alaikum ${item.name},\n\n${reply}\n\n— Healing With Seema Team`);
+      emailStatus = { sent: r.ok, error: r.error || null };
+    }
+  }
+  await item.save();
+  await audit(req, 'support.update', 'SupportRequest', item._id, { status: item.status, replied: Boolean(reply) });
+  res.json({ success: true, item, emailStatus });
+});
+
+export const deleteSupportRequest = asyncHandler(async (req, res) => {
+  const r = await SupportRequest.deleteOne({ _id: req.params.id });
+  if (!r.deletedCount) throw new ApiError(404, 'Support message not found.');
+  await audit(req, 'support.delete', 'SupportRequest', req.params.id, {});
+  res.json({ success: true });
+});
+
+// ── Broadcast to patients / consultants ──────────────────────────────────────
+export const broadcast = asyncHandler(async (req, res) => {
+  const { audience, subject, message, sendEmail: shouldEmail } = req.validated.body;
+  const filter = audience === 'all'
+    ? { role: { $in: ['patient', 'therapist'] }, accountStatus: 'active' }
+    : { role: audience, accountStatus: 'active' };
+  const users = await User.find(filter).select('name email').limit(5000).lean();
+  const Notification = (await import('../models/Notification.js')).default;
+  if (users.length) {
+    await Notification.insertMany(users.map((u) => ({
+      userId: u._id, notificationType: 'announcement',
+      message: `${subject}: ${message}`.slice(0, 300),
+    })));
+  }
+  let emailed = 0;
+  if (shouldEmail && users.length) {
+    const { sendEmail } = await import('../services/notificationService.js');
+    for (const u of users.slice(0, 200)) {
+      const r = await sendEmail(u.email, subject, `Assalam-o-Alaikum ${u.name},\n\n${message}\n\n— Healing With Seema Team`);
+      if (r.ok) emailed += 1;
+    }
+  }
+  await audit(req, 'broadcast.send', 'User', audience, { recipients: users.length, emailed, subject });
+  res.json({ success: true, recipients: users.length, emailed });
+});
+
+// ── CSV exports (payments / appointments / users) ────────────────────────────
+const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const toCsv = (headers, rows) => [headers.join(','), ...rows.map((r) => r.map(csvCell).join(','))].join('\n');
+
+export const exportCsv = asyncHandler(async (req, res) => {
+  const type = req.params.type;
+  const from = req.query.from ? new Date(req.query.from) : null;
+  const to = req.query.to ? new Date(req.query.to) : null;
+  const dateFilter = (field) => {
+    const f = {};
+    if (from && !Number.isNaN(from)) f.$gte = from;
+    if (to && !Number.isNaN(to)) f.$lte = to;
+    return Object.keys(f).length ? { [field]: f } : {};
+  };
+  let csv;
+  if (type === 'payments') {
+    const items = await Payment.find(dateFilter('createdAt')).sort({ createdAt: -1 }).limit(5000)
+      .populate('patientId', 'name email phone')
+      .populate('appointmentId', 'ticketNumber guestInfo sessionType startTime bookingStatus').lean();
+    csv = toCsv(
+      ['Date', 'Invoice No', 'Ticket', 'Patient', 'Email', 'Phone', 'Amount', 'Currency', 'Method', 'Status', 'Refund Status', 'Refund Amount', 'Transaction Ref'],
+      items.map((p) => [p.createdAt?.toISOString(), p.receiptNumber, p.appointmentId?.ticketNumber,
+        p.patientId?.name || p.appointmentId?.guestInfo?.name, p.patientId?.email || p.appointmentId?.guestInfo?.email,
+        p.patientId?.phone || p.appointmentId?.guestInfo?.phone, p.amount, p.currency, p.method,
+        p.paymentStatus, p.refundStatus, p.refundAmount, p.transactionReference]),
+    );
+  } else if (type === 'appointments') {
+    const items = await Appointment.find(dateFilter('startTime')).sort({ startTime: -1 }).limit(5000)
+      .populate('patientId', 'name email phone').populate('therapistId', 'professionalName').lean();
+    csv = toCsv(
+      ['Ticket', 'Patient', 'Email', 'Phone', 'Consultant', 'Mode', 'Start', 'End', 'Amount', 'Currency', 'Booking Status', 'Payment Status'],
+      items.map((a) => [a.ticketNumber, a.patientId?.name || a.guestInfo?.name, a.patientId?.email || a.guestInfo?.email,
+        a.patientId?.phone || a.guestInfo?.phone, a.therapistId?.professionalName, a.sessionType,
+        a.startTime?.toISOString(), a.endTime?.toISOString(), a.amount, a.currency, a.bookingStatus, a.paymentStatus]),
+    );
+  } else if (type === 'users') {
+    const items = await User.find({}).sort({ createdAt: -1 }).limit(5000).lean();
+    csv = toCsv(['Name', 'Email', 'Phone', 'Role', 'Status', 'Email Verified', 'Joined'],
+      items.map((u) => [u.name, u.email, u.phone, u.role, u.accountStatus, u.emailVerified, u.createdAt?.toISOString()]));
+  } else {
+    throw new ApiError(404, 'Unknown export type.');
+  }
+  await audit(req, 'export.csv', 'Export', type, {});
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${type}.csv"` });
+  res.send(csv);
+});
+
+// ── Weekly schedule rules (admin decides which days/times are bookable) ──────
+export const listScheduleRules = asyncHandler(async (req, res) => {
+  const ScheduleRule = (await import('../models/ScheduleRule.js')).default;
+  const filter = isObjectId(req.query.therapistId) ? { therapistId: req.query.therapistId } : {};
+  const rules = await ScheduleRule.find(filter).sort({ createdAt: 1 }).lean();
+  const counts = await Availability.aggregate([
+    { $match: { sourceRuleId: { $in: rules.map((r) => r._id) }, startTime: { $gt: new Date() } } },
+    { $group: { _id: { rule: '$sourceRuleId', status: '$availabilityStatus' }, count: { $sum: 1 } } },
+  ]);
+  const byRule = {};
+  for (const c of counts) {
+    byRule[c._id.rule] = byRule[c._id.rule] || {};
+    byRule[c._id.rule][c._id.status] = c.count;
+  }
+  res.json({ success: true, rules: rules.map((r) => ({ ...r, slotCounts: byRule[r._id] || {} })) });
+});
+
+export const createScheduleRule = asyncHandler(async (req, res) => {
+  const ScheduleRule = (await import('../models/ScheduleRule.js')).default;
+  const { generateRuleSlots } = await import('../services/scheduleRuleService.js');
+  const therapist = await Therapist.findById(req.validated.body.therapistId);
+  if (!therapist) throw new ApiError(404, 'Consultant not found.');
+  const rule = await ScheduleRule.create(req.validated.body);
+  const gen = rule.active ? await generateRuleSlots(rule) : { created: 0 };
+  await audit(req, 'schedule_rule.create', 'ScheduleRule', rule._id, { label: rule.label, created: gen.created });
+  res.status(201).json({
+    success: true, rule,
+    message: `Schedule saved. ${gen.created} bookable slot(s) opened for the next ${rule.weeksAhead} weeks.`,
+  });
+});
+
+export const updateScheduleRule = asyncHandler(async (req, res) => {
+  const ScheduleRule = (await import('../models/ScheduleRule.js')).default;
+  const { generateRuleSlots, clearRuleSlots } = await import('../services/scheduleRuleService.js');
+  const rule = await ScheduleRule.findById(req.params.id);
+  if (!rule) throw new ApiError(404, 'Schedule rule not found.');
+  const wasActive = rule.active;
+  Object.assign(rule, req.validated.body);
+  if (rule.endTimeStr <= rule.startTimeStr) throw new ApiError(400, 'End time must be after start time.');
+  await rule.save();
+  let message = 'Schedule updated.';
+  if (rule.active) {
+    // Re-open previously blocked rule slots, then top up future weeks.
+    await Availability.updateMany(
+      { sourceRuleId: rule._id, availabilityStatus: 'blocked', startTime: { $gt: new Date() } },
+      { $set: { availabilityStatus: 'available' } },
+    );
+    const gen = await generateRuleSlots(rule);
+    message = `Schedule updated. ${gen.created} new slot(s) opened.`;
+  } else if (wasActive) {
+    const blocked = await clearRuleSlots(rule);
+    message = `Schedule paused. ${blocked} future slot(s) closed for booking (existing bookings untouched).`;
+  }
+  await audit(req, 'schedule_rule.update', 'ScheduleRule', rule._id, { active: rule.active });
+  res.json({ success: true, rule, message });
+});
+
+export const deleteScheduleRule = asyncHandler(async (req, res) => {
+  const ScheduleRule = (await import('../models/ScheduleRule.js')).default;
+  const { clearRuleSlots } = await import('../services/scheduleRuleService.js');
+  const rule = await ScheduleRule.findById(req.params.id);
+  if (!rule) throw new ApiError(404, 'Schedule rule not found.');
+  const removed = await clearRuleSlots(rule, { deleteSlots: true });
+  await ScheduleRule.deleteOne({ _id: rule._id });
+  await audit(req, 'schedule_rule.delete', 'ScheduleRule', rule._id, { label: rule.label, removed });
+  res.json({ success: true, message: `Schedule deleted. ${removed} unbooked future slot(s) removed.` });
+});
+
+export const generateScheduleRule = asyncHandler(async (req, res) => {
+  const ScheduleRule = (await import('../models/ScheduleRule.js')).default;
+  const { generateRuleSlots } = await import('../services/scheduleRuleService.js');
+  const rule = await ScheduleRule.findById(req.params.id);
+  if (!rule) throw new ApiError(404, 'Schedule rule not found.');
+  if (!rule.active) throw new ApiError(400, 'This schedule is paused. Turn it on first.');
+  const gen = await generateRuleSlots(rule);
+  res.json({ success: true, ...gen, message: `${gen.created} new slot(s) opened (${gen.skipped} already existed).` });
 });

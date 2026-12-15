@@ -1,17 +1,22 @@
 import { Link } from 'react-router-dom';
 import Button from '../components/common/Button.jsx';
 import { Award, ShieldCheck, HeartHandshake, CheckCircle } from 'lucide-react';
+import { useSettings } from '../context/SettingsContext.jsx';
 
 export default function About() {
+  const { settings } = useSettings();
   return (
     <>
       <div className="page-head">
         <div className="container">
-          <h1>About Dr. Seema Ahmed</h1>
+          <h1>{settings.aboutTitle || 'About Dr. Seema Ahmed'}</h1>
           <p>Consultant Clinical Psychologist &amp; Traumatologist | Ph.D. in Trauma &amp; Psychosocial Wellbeing (UK)</p>
         </div>
       </div>
       <div className="container page-body prose">
+        {settings.aboutBody && (
+          <p style={{ fontSize: '1.15rem', lineHeight: 1.7, whiteSpace: 'pre-line' }}>{settings.aboutBody}</p>
+        )}
         <p style={{ fontSize: '1.15rem', lineHeight: 1.7 }}>
           Dr. Seema Ahmed (Ph.D., UK) is a Senior Consultant Clinical Psychologist and Traumatologist with over 20 years of interdisciplinary experience across clinical psychotherapy, UK National Health Service (NHS) practice, higher education, and international humanitarian mental health. She serves as Assistant Professor and Clinic Supervisor at Shifa Tameer-e-Millat University (STMU), Islamabad, and has advised global organizations including UNHCR, the World Bank, WHO, ICRC, Save the Children, and GIZ.
         </p>
@@ -53,7 +58,7 @@ export default function About() {
           </div>
           <div style={{ background: 'var(--mint)', padding: '1.25rem', borderRadius: 'var(--r-md)' }}>
             <h3 style={{ margin: '0 0 0.5rem' }}>In-Clinic Consultations — PKR 10,000</h3>
-            <p style={{ margin: 0, fontSize: '0.95rem' }}>Exclusive 40-minute in-person consultations at Executive Healthcare Plaza, F-8 Markaz, Islamabad.</p>
+            <p style={{ margin: 0, fontSize: '0.95rem' }}>Exclusive in-person consultations at {settings.clinicAddress}.</p>
           </div>
         </div>
 

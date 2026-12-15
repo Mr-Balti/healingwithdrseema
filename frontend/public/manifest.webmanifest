@@ -1,0 +1,10 @@
+{
+  "name": "Healing With Seema",
+  "short_name": "Dr. Seema",
+  "description": "Book confidential online and in-clinic psychological consultations in Islamabad.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f7a85",
+  "icons": [{ "src": "/images/logo.webp", "sizes": "512x512", "type": "image/webp" }]
+}

@@ -37,6 +37,33 @@ const DEFAULT_SETTINGS = {
   cancelUnder12hDeductionPercent: 50,
   services: [],
   faqs: [],
+  announcementEnabled: false,
+  announcementText: 'Weekend clinic: Saturday & Sunday, 11 AM – 8 PM. Friday 2 – 5 PM.',
+  heroBadgeText: '100% Confidential · Evidence-Based Care',
+  heroPrimaryButtonText: 'Book Consultation',
+  heroSecondaryButtonText: 'About Dr. Seema',
+  navBookButtonText: 'Book Consultation',
+  trackButtonText: 'Track Status',
+  footerCtaText: 'Ready to begin your healing journey?',
+  footerAboutText: 'Strictly confidential psychological consultancy. Evidence-based private sessions — online or in-clinic.',
+  footerCopyrightText: '',
+  aboutTitle: 'About Dr. Seema Ahmed',
+  aboutBody: '',
+  servicesTitle: 'Clinical Services',
+  servicesSubtitle: '',
+  contactTitle: 'Contact & Feedback',
+  bookingTitle: 'Book Your Consultation',
+  primaryColor: '#0f7a85',
+  accentColor: '#177e89',
+  facebookUrl: '',
+  instagramUrl: '',
+  youtubeUrl: '',
+  linkedinUrl: '',
+  tiktokUrl: '',
+  xUrl: '',
+  googleBusinessUrl: '',
+  openingHoursText: 'Mon–Sat 10:00 AM – 8:00 PM',
+  mapEmbedUrl: '',
 };
 
 const SettingsContext = createContext({ settings: DEFAULT_SETTINGS, reloadSettings: async () => {} });
@@ -58,6 +85,13 @@ export function SettingsProvider({ children }) {
   useEffect(() => {
     reloadSettings();
   }, [reloadSettings]);
+
+  // Admin theme colours drive the whole site via CSS variables.
+  useEffect(() => {
+    const root = document.documentElement.style;
+    if (/^#[0-9a-f]{6}$/i.test(settings.primaryColor || '')) root.setProperty('--teal-strong', settings.primaryColor);
+    if (/^#[0-9a-f]{6}$/i.test(settings.accentColor || '')) root.setProperty('--teal', settings.accentColor);
+  }, [settings.primaryColor, settings.accentColor]);
 
   return (
     <SettingsContext.Provider value={{ settings, reloadSettings }}>

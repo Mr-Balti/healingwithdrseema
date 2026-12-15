@@ -10,34 +10,7 @@
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn-row { display: flex; flex-wrap: wrap; gap: .75rem; }
 
-/*-------------print wola ____*/
-@media print {
-  /* Poori website ki baqi cheezein chhupa dein */
-  body * {
-    visibility: hidden;
-  }
-  
-  /* Sirf appointment slip card aur uska andar ka content nazar aaye */
-  .form-card, .form-card * {
-    visibility: visible;
-  }
-  
-  .form-card {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    border: none !important;
-    box-shadow: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  /* Print par buttons, links, aur WhatsApp box ko bilkul khatam kar dein */
-  button, .btn, .btn-row, nav, header, footer, .navbar, a[href*="whatsapp"], a[href*="google.com/maps"] {
-    display: none !important;
-  }
-}
+/* Print rules live in invoice.css (A4 bill) */
 
 /* ---------- Forms ---------- */
 .field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: 1rem; }

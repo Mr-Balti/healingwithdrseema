@@ -19,6 +19,7 @@ const STATUS_HELP = {
 
 export default function TrackStatusModal({ open, onClose }) {
   const [refId, setRefId] = useState('');
+  const [verify, setVerify] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
@@ -30,11 +31,12 @@ export default function TrackStatusModal({ open, onClose }) {
   const handleTrack = async (e) => {
     e.preventDefault();
     if (!refId.trim()) return setError('Please enter your Appointment Reference ID.');
+    if (!verify.trim()) return setError('Please also enter the last 4 digits of your mobile number, or your name as entered at booking.');
     setLoading(true);
     setError('');
     setResult(null);
     try {
-      const { appointment } = await appointmentService.track(refId.trim());
+      const { appointment } = await appointmentService.track(refId.trim(), verify.trim());
       setResult(appointment);
     } catch (err) {
       setError(err.message || 'Appointment not found. Please check your Reference ID.');
@@ -56,7 +58,8 @@ export default function TrackStatusModal({ open, onClose }) {
         </div>
 
         <p className="modal-help">
-          Enter your Appointment Reference ID (e.g., <strong>SEM-100024-PK</strong>) to check your booking status.
+          Enter your Appointment Reference ID (e.g., <strong>SEM-100024-PK</strong>) and one detail from your
+          booking — the <strong>last 4 digits of your mobile number</strong> or your <strong>name</strong> — to check your status.
         </p>
 
         {error && <div style={{ marginBottom: '1rem' }}><ErrorMessage>{error}</ErrorMessage></div>}
@@ -75,6 +78,19 @@ export default function TrackStatusModal({ open, onClose }) {
               autoComplete="off"
               autoCapitalize="characters"
               maxLength={40}
+            />
+          </div>
+          <label htmlFor="track-verify" className="modal-label">Mobile last 4 digits OR your name *</label>
+          <div className="modal-input-wrap">
+            <input
+              id="track-verify"
+              className="modal-input"
+              type="text"
+              value={verify}
+              onChange={(e) => setVerify(e.target.value)}
+              placeholder="e.g. 1234  or  Ayesha Khan"
+              autoComplete="off"
+              maxLength={60}
             />
           </div>
           <Button type="submit" loading={loading} style={{ width: '100%', justifyContent: 'center', padding: '0.85rem' }}>

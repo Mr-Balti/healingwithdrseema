@@ -31,6 +31,131 @@ function addDaysYmd(ymd, days) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(d);
 }
 
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const fmt12 = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
+};
+
+/** Recurring weekly clinic hours. Only slots from active rules are bookable. */
+function WeeklyRules({ therapistId, onChanged }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const rulesRes = useAsync(
+    () => (therapistId ? adminService.scheduleRules(therapistId) : Promise.resolve({ rules: [] })),
+    [therapistId],
+  );
+  const [form, setForm] = useState({
+    label: 'Weekend clinic', daysOfWeek: [6, 0], startTimeStr: '11:00', endTimeStr: '20:00',
+    slotMinutes: 40, breakMinutes: 20, sessionType: 'both', weeksAhead: 8,
+  });
+  const [busy, setBusy] = useState(false);
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const toggle = (d) => set('daysOfWeek', form.daysOfWeek.includes(d)
+    ? form.daysOfWeek.filter((x) => x !== d) : [...form.daysOfWeek, d]);
+
+  const refresh = () => { rulesRes.reload(); onChanged?.(); };
+  const create = async (e) => {
+    e.preventDefault();
+    if (!form.daysOfWeek.length) return toast.error('Select at least one day.');
+    setBusy(true);
+    try {
+      const r = await adminService.createScheduleRule({ ...form, therapistId, active: true });
+      toast.success(r.message);
+      refresh();
+    } catch (err) { toast.error(err.message); } finally { setBusy(false); }
+  };
+  const act = async (fn, okText) => {
+    try { const r = await fn(); toast.success(r?.message || okText); refresh(); }
+    catch (err) { toast.error(err.message); }
+  };
+
+  return (
+    <section className="form-card" style={{ marginBottom: '2rem' }} aria-label="Weekly clinic schedule">
+      <h2 style={{ marginTop: 0, fontSize: '1.25rem' }}>🗓️ Weekly Clinic Schedule (recurring)</h2>
+      <p style={{ color: 'var(--muted)', marginTop: 0 }}>
+        Set the days and hours the clinic works — for example <strong>Saturday + Sunday 11:00 AM – 8:00 PM</strong> and
+        <strong> Friday 2:00 – 5:00 PM</strong>. Slots open automatically for the coming weeks, and patients can
+        <strong> only</strong> book inside this schedule. Pause a rule to close its future slots instantly.
+      </p>
+
+      {rulesRes.loading ? <Loader /> : rulesRes.error ? <ErrorMessage>{rulesRes.error}</ErrorMessage>
+        : !rulesRes.data.rules.length ? <p>No weekly schedule yet — add your first rule below.</p> : (
+          <div className="list" style={{ marginBottom: '1.25rem' }}>
+            {rulesRes.data.rules.map((r) => (
+              <div className="item" key={r._id} style={{ alignItems: 'flex-start', display: 'block' }}>
+                <h3>
+                  {r.label}{' '}
+                  <span className={`badge ${r.active ? 'badge-ok' : 'badge-warn'}`}>{r.active ? 'OPEN' : 'PAUSED'}</span>
+                </h3>
+                <p>
+                  <strong>{r.daysOfWeek.map((d) => DAY_NAMES[d]).join(', ')}</strong>
+                  {' · '}{fmt12(r.startTimeStr)} – {fmt12(r.endTimeStr)} PKT
+                  {' · '}{r.slotMinutes} min session + {r.breakMinutes} min break
+                  {' · '}{r.sessionType === 'both' ? 'Online + In-Clinic' : r.sessionType}
+                  {' · '}{r.slotCounts?.available || 0} open slot(s) ahead
+                </p>
+                <div className="btn-row">
+                  <Button size="sm" variant="secondary" onClick={() => act(() => adminService.updateScheduleRule(r._id, { active: !r.active }))}>
+                    {r.active ? 'Pause (close future slots)' : 'Resume (open slots)'}
+                  </Button>
+                  {r.active && (
+                    <Button size="sm" variant="secondary" onClick={() => act(() => adminService.generateScheduleRule(r._id))}>
+                      Open more weeks
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={async () => {
+                    const ok = await confirm({
+                      title: 'Delete Schedule Rule?',
+                      message: `Delete "${r.label}" and its unbooked future slots? Existing bookings stay.`,
+                      confirmText: 'Delete', tone: 'danger',
+                    });
+                    if (ok) act(() => adminService.deleteScheduleRule(r._id));
+                  }}>Delete</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+      <form onSubmit={create}>
+        <h3 style={{ marginBottom: '.5rem' }}>Add a schedule rule</h3>
+        <div className="grid-2">
+          <Input label="Rule name" value={form.label} onChange={(e) => set('label', e.target.value)} required
+            placeholder="e.g. Weekend clinic / Friday clinic" />
+          <Input label="Session type" as="select" value={form.sessionType} onChange={(e) => set('sessionType', e.target.value)}>
+            <option value="both">Online + In-Clinic</option>
+            <option value="online">Online only</option>
+            <option value="clinic">In-Clinic only</option>
+          </Input>
+        </div>
+        <fieldset style={{ border: 0, padding: 0, margin: '0 0 1rem' }}>
+          <legend style={{ fontWeight: 600, marginBottom: '.4rem' }}>Clinic days</legend>
+          <div className="btn-row">
+            {DAYS.map(({ id, label }) => (
+              <button key={id} type="button" className="chip" aria-pressed={form.daysOfWeek.includes(id)}
+                onClick={() => toggle(id)}>{label}</button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid-2">
+          <Input label="Start time (PKT)" type="time" value={form.startTimeStr} onChange={(e) => set('startTimeStr', e.target.value)} required />
+          <Input label="End time (PKT)" type="time" value={form.endTimeStr} onChange={(e) => set('endTimeStr', e.target.value)} required />
+          <Input label="Session minutes" type="number" min={15} max={240} value={form.slotMinutes}
+            onChange={(e) => set('slotMinutes', Number(e.target.value))} required />
+          <Input label="Break minutes" type="number" min={0} max={240} value={form.breakMinutes}
+            onChange={(e) => set('breakMinutes', Number(e.target.value))} required />
+          <Input label="Open slots for next (weeks)" type="number" min={1} max={26} value={form.weeksAhead}
+            onChange={(e) => set('weeksAhead', Number(e.target.value))} required />
+        </div>
+        <Button type="submit" size="sm" loading={busy}>Save Schedule &amp; Open Slots</Button>
+      </form>
+    </section>
+  );
+}
+
 export default function AdminSchedule() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -255,6 +380,8 @@ export default function AdminSchedule() {
         <div className="stat"><strong>{groupedSummary.reserved}</strong><span>Held (10-min)</span></div>
         <div className="stat"><strong>{groupedSummary.blocked}</strong><span>Blocked / Closed</span></div>
       </div>
+
+      {activeTherapistId && <WeeklyRules therapistId={activeTherapistId} onChanged={() => slotsRes.reload()} />}
 
       <div className="profile-grid" style={{ alignItems: 'start', marginBottom: '2rem' }}>
         {/* Generator Card */}

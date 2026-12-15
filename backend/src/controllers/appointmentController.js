@@ -242,14 +242,32 @@ const TICKET_RE = /^[A-Za-z0-9-]{6,40}$/;
 
 export const trackAppointment = asyncHandler(async (req, res) => {
   const id = String(req.params.identifier || '').trim();
+  // Second verification factor: last digits of the phone used at booking,
+  // or the patient name entered at booking. Prevents guessing ticket numbers.
+  const verify = String(req.query.verify || '').trim().slice(0, 60);
   if (!TICKET_RE.test(id)) throw new ApiError(404, 'No appointment found with this Reference ID.');
+  if (!verify) {
+    throw new ApiError(400, 'For your privacy, also enter the last 4 digits of your mobile number (or your name as entered at booking).');
+  }
 
   // Exact match only (the old code built a RegExp from user input: data leak + ReDoS).
   const a = await Appointment.findOne({ ticketNumber: id.toUpperCase() })
-    .select('ticketNumber bookingStatus paymentStatus sessionType startTime endTime therapistId')
+    .select('ticketNumber bookingStatus paymentStatus sessionType startTime endTime therapistId guestInfo patientId')
     .populate('therapistId', 'professionalName')
+    .populate('patientId', 'name phone')
     .lean();
   if (!a) throw new ApiError(404, 'No appointment found with this Reference ID.');
+
+  const digits = verify.replace(/\D/g, '');
+  const phones = [a.guestInfo?.phone, a.guestInfo?.whatsappNumber, a.patientId?.phone]
+    .filter(Boolean).map((x) => String(x).replace(/\D/g, ''));
+  const names = [a.guestInfo?.name, a.patientId?.name].filter(Boolean)
+    .map((x) => String(x).trim().toLowerCase());
+  const phoneOk = digits.length >= 4 && phones.some((ph) => ph.endsWith(digits.slice(-4)));
+  const nameOk = verify.length >= 3 && names.some((n) => n === verify.toLowerCase());
+  if (!phoneOk && !nameOk) {
+    throw new ApiError(404, 'No appointment found with this Reference ID and verification detail. Please check both and try again.');
+  }
 
   res.json({
     success: true,
@@ -291,3 +309,51 @@ function shape(a, viewer, showSession = false) {
   }
   return o;
 }
+
+// ── Patient reschedule (own booking only, same consultant) ───────────────────
+export const rescheduleByPatient = asyncHandler(async (req, res) => {
+  const { a, isPatient } = await loadForParticipant(req);
+  if (!isPatient) throw new ApiError(403, 'You can only reschedule your own appointments.');
+  if (!['pending_payment', 'pending_review', 'confirmed'].includes(a.bookingStatus)) {
+    throw new ApiError(400, 'This appointment can no longer be rescheduled.');
+  }
+  if (a.startTime <= new Date()) throw new ApiError(400, 'This session has already started.');
+  const { availabilityId } = req.validated.body;
+  if (String(availabilityId) === String(a.availabilityReference)) {
+    throw new ApiError(400, 'That is already your current time slot.');
+  }
+  const newSlot = await Availability.findOneAndUpdate(
+    {
+      _id: availabilityId, therapistId: a.therapistId,
+      availabilityStatus: 'available', startTime: { $gt: new Date() },
+    },
+    { $set: { availabilityStatus: a.bookingStatus === 'confirmed' ? 'booked' : 'reserved' } },
+    { new: true },
+  );
+  if (!newSlot) throw new ApiError(409, 'That time slot is no longer available. Please choose another.');
+  const oldSlotId = a.availabilityReference;
+  a.availabilityReference = newSlot._id;
+  a.startTime = newSlot.startTime;
+  a.endTime = newSlot.endTime;
+  a.slotLock = newSlot._id;
+  await a.save();
+  if (oldSlotId && String(oldSlotId) !== String(newSlot._id)) {
+    await Availability.updateOne({ _id: oldSlotId }, { $set: { availabilityStatus: 'available' } });
+  }
+  if (a.patientId) {
+    await background(() => notify(a.patientId, 'appointment_update', 'Your appointment has been rescheduled.'));
+  }
+  await background(async () => {
+    const patientUser = a.patientId ? await User.findById(a.patientId).select('name email').lean() : null;
+    const to = a.guestInfo?.email || patientUser?.email;
+    if (to) {
+      await sendAppointmentUpdateEmail({
+        to, patientName: a.guestInfo?.name || patientUser?.name || 'Valued Patient',
+        ticketNumber: a.ticketNumber || String(a._id), sessionType: a.sessionType,
+        startTime: a.startTime, meetingLink: a.sessionDetails?.meetingLink,
+        status: a.bookingStatus, note: 'Your appointment time has been rescheduled as requested.',
+      });
+    }
+  });
+  res.json({ success: true, appointment: shape(a, 'patient', true), message: 'Appointment rescheduled successfully.' });
+});

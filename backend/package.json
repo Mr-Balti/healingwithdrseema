@@ -9,7 +9,8 @@
     "seed": "node src/seed.js",
     "update:consultant": "node scripts/update-consultant.js",
     "migrate:indexes": "node scripts/migrate-indexes.js",
-    "check": "node --check src/server.js"
+    "check": "node --check src/server.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "apple-signin-auth": "^2.1.0",

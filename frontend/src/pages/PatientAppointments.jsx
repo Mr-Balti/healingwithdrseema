@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays } from 'lucide-react';
 import { appointmentService } from '../services/appointmentService.js';
+import { therapistService } from '../services/therapistService.js';
 import useAsync from '../hooks/useAsync.js';
 import { useToast, useConfirm } from '../context/UIContext.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
@@ -21,6 +22,27 @@ export default function PatientAppointments() {
   const [tab, setTab] = useState('upcoming');
   const [msg, setMsg] = useState({ error: '', ok: '' });
   const [details, setDetails] = useState({});
+  const [resched, setResched] = useState(null); // { appt, slots, slotId, busy }
+
+  const openReschedule = async (a) => {
+    setResched({ appt: a, slots: null, slotId: '', busy: false });
+    try {
+      const tid = a.therapist?._id || a.therapistId?._id || a.therapistId;
+      const r = await therapistService.availability(tid);
+      setResched({ appt: a, slots: (r.slots || []).filter((x) => x._id !== a.availabilityReference), slotId: '', busy: false });
+    } catch (err) { toast.error(err.message); setResched(null); }
+  };
+
+  const submitReschedule = async (e) => {
+    e.preventDefault();
+    if (!resched.slotId) return;
+    setResched({ ...resched, busy: true });
+    try {
+      await appointmentService.reschedule(resched.appt._id, resched.slotId);
+      toast.success('Appointment rescheduled. Confirmation sent to your email.');
+      setResched(null); reload();
+    } catch (err) { toast.error(err.message); setResched({ ...resched, busy: false }); }
+  };
 
   const backendBase = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
 
@@ -224,15 +246,21 @@ export default function PatientAppointments() {
 
                 {['confirmed', 'completed'].includes(a.bookingStatus) && (
                   <Link className="btn btn-primary btn-sm" to={`/payment-result/${a._id}`} style={{ padding: '0.4rem 0.8rem' }}>
-                    📋 View Appointment Slip
+                    🧾 View / Print Bill
                   </Link>
                 )}
 
+                {['pending_payment', 'pending_review', 'confirmed'].includes(a.bookingStatus) && new Date(a.startTime) > now && (
+                  <Button size="sm" variant="secondary" onClick={() => openReschedule(a)}>
+                    Reschedule
+                  </Button>
+                )}
+
                 {['pending_payment', 'confirmed'].includes(a.bookingStatus) && (
-                  <Button 
-                    size="sm" 
-                    variant="outline" 
-                    onClick={() => cancel(a)} 
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => cancel(a)}
                     style={{ borderColor: '#EF4444', color: '#DC2626', background: '#FEF2F2' }}
                   >
                     Cancel Appointment
@@ -242,6 +270,39 @@ export default function PatientAppointments() {
             </div>
           );
         })}</div>
+      )}
+      {resched && (
+        <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) setResched(null); }}>
+          <form className="form-card modal-card" onSubmit={submitReschedule}>
+            <h3>Reschedule Appointment</h3>
+            <p style={{ color: 'var(--muted)' }}>Current: {formatDateTime(resched.appt.startTime)} PKT. Choose a new open slot — no extra charge.</p>
+            <p style={{ background: '#f0f9f9', padding: '.7rem .9rem', borderRadius: 8 }}>
+              Your preferred time is not in the clinic schedule?{' '}
+              <a target="_blank" rel="noopener noreferrer"
+                href={`https://wa.me/${settings.adminWhatsapp || '923408013664'}?text=${encodeURIComponent(`Assalam-o-Alaikum, I want to reschedule appointment ${resched.appt.ticketNumber || ''} to a time outside the online schedule. My preferred day/time is: `)}`}>
+                Request it on WhatsApp
+              </a>{' '}
+              or use the <a href="/contact">contact form</a> — the clinic can open a special slot for you.
+            </p>
+            {resched.slots === null ? <Loader label="Loading open slots…" />
+              : !resched.slots.length ? <p>No other open slots right now. Please contact the clinic on WhatsApp.</p>
+              : (
+                <div style={{ display: 'grid', gap: '.45rem', maxHeight: 320, overflowY: 'auto', marginBottom: '1rem' }}>
+                  {resched.slots.map((slot) => (
+                    <label key={slot._id} style={{ display: 'flex', gap: '.6rem', alignItems: 'center', padding: '.55rem .75rem', border: '1px solid var(--line)', borderRadius: 8, cursor: 'pointer' }}>
+                      <input type="radio" name="slot" value={slot._id} checked={resched.slotId === slot._id}
+                        onChange={() => setResched({ ...resched, slotId: slot._id })} />
+                      {formatDateTime(slot.startTime)} PKT
+                    </label>
+                  ))}
+                </div>
+              )}
+            <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setResched(null)}>Cancel</Button>
+              <Button type="submit" size="sm" loading={resched.busy} disabled={!resched.slotId}>Confirm New Time</Button>
+            </div>
+          </form>
+        </div>
       )}
     </>
   );

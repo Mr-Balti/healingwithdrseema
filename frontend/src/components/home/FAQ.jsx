@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useSettings } from '../../context/SettingsContext.jsx';
 
 export const FAQS = [
@@ -30,6 +31,24 @@ export const FAQS = [
 export default function FAQ() {
   const { settings } = useSettings();
   const list = settings.faqs?.length ? settings.faqs : FAQS;
+
+  // FAQ structured data so Google can show rich FAQ results.
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.dataset.faqSchema = 'true';
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: list.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: { '@type': 'Answer', text: f.answer },
+      })),
+    });
+    document.head.appendChild(script);
+    return () => script.remove();
+  }, [list]);
 
   return (
     <section className="section section-white" aria-labelledby="faq-title">

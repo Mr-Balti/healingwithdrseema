@@ -3,6 +3,7 @@ import Notification from '../models/Notification.js';
 import Setting from '../models/Setting.js';
 import { env } from '../config/env.js';
 import { escapeHtml, DEFAULT_CLINIC_ADDRESS } from '../utils/helpers.js';
+import { decryptSecret } from '../utils/secretBox.js';
 
 // ── Transporter (lazy-initialised, reset when admin changes SMTP settings) ──
 
@@ -27,7 +28,7 @@ async function resolveMailConfig() {
   const smtpHost = (db?.smtpHost || env.smtpHost || '').trim();
   const smtpPort = Number(db?.smtpPort || env.smtpPort || 587);
   const smtpUser = (db?.smtpUser || env.smtpUser || '').trim();
-  const smtpPass = (db?.smtpPass || env.smtpPass || '').trim();
+  const smtpPass = (decryptSecret(db?.smtpPass) || env.smtpPass || '').trim();
   const smtpFrom = (db?.smtpFrom || env.smtpFrom || `${db?.clinicName || 'Healing With Seema'} <${smtpUser || 'no-reply@healingwithseema.com'}>`).trim();
 
   return {

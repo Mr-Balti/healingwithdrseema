@@ -5,6 +5,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { resetMailTransport, sendTestEmail } from '../services/notificationService.js';
 import { ApiError } from '../utils/ApiError.js';
 import { env } from '../config/env.js';
+import { encryptSecret } from '../utils/secretBox.js';
 
 const PUBLIC_FIELDS = [
   'easypaisaNumber', 'easypaisaTitle',
@@ -20,6 +21,8 @@ const PUBLIC_FIELDS = [
   'reservationHoldMinutes', 'minAdvanceBookingMinutes',
   'cancel24hDeductionPercent', 'cancel12to24hDeductionPercent', 'cancelUnder12hDeductionPercent',
   'services', 'faqs',
+  'announcementEnabled', 'announcementText', 'heroBadgeText', 'heroPrimaryButtonText', 'heroSecondaryButtonText', 'navBookButtonText', 'trackButtonText', 'footerCtaText', 'footerAboutText', 'footerCopyrightText', 'aboutTitle', 'aboutBody', 'servicesTitle', 'servicesSubtitle', 'contactTitle', 'bookingTitle', 'primaryColor', 'accentColor',
+  'facebookUrl', 'instagramUrl', 'youtubeUrl', 'linkedinUrl', 'tiktokUrl', 'xUrl', 'googleBusinessUrl', 'openingHoursText', 'mapEmbedUrl',
   'updatedAt',
 ].join(' ');
 
@@ -76,6 +79,7 @@ export const updateSettings = asyncHandler(async (req, res) => {
   const payload = { ...req.validated.body };
   // Never overwrite saved SMTP password with empty string unless explicitly clearing? Leave unchanged if blank.
   if (payload.smtpPass === '') delete payload.smtpPass;
+  else if (payload.smtpPass) payload.smtpPass = encryptSecret(payload.smtpPass); // never store plain
 
   let settings = await Setting.findOne().select('+smtpPass');
   if (!settings) settings = new Setting(payload);

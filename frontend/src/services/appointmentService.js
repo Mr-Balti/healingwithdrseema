@@ -12,7 +12,8 @@ export const appointmentService = {
   forTherapist: () => api('/appointments/therapist'),
   get: (id) => api(`/appointments/${id}`),
   cancel: (id) => api(`/appointments/${id}/cancel`, { method: 'POST' }),
-  track: (identifier) => api(`/appointments/track/${encodeURIComponent(identifier)}`),
+  reschedule: (id, availabilityId) => api(`/appointments/${id}/reschedule`, { method: 'POST', body: { availabilityId } }),
+  track: (identifier, verify) => api(`/appointments/track/${encodeURIComponent(identifier)}?verify=${encodeURIComponent(verify || '')}`),
   setStatus: (id, status) => api(`/appointments/${id}/status`, { method: 'PATCH', body: { status } }),
   setSession: (id, body) => api(`/appointments/${id}/session`, { method: 'PUT', body }),
 };
