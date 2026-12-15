@@ -522,14 +522,14 @@ export default function AdminSettings() {
               <label style={{ fontWeight: 600 }}>
                 Primary brand colour
                 <span style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.35rem' }}>
-                  <input type="color" value={form.primaryColor || '#0f7a85'} onChange={set('primaryColor')} style={{ width: 52, height: 38, padding: 2 }} />
+                  <input type="color" value={form.primaryColor || '#55468c'} onChange={set('primaryColor')} style={{ width: 52, height: 38, padding: 2 }} />
                   <code>{form.primaryColor}</code>
                 </span>
               </label>
               <label style={{ fontWeight: 600 }}>
                 Accent colour
                 <span style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.35rem' }}>
-                  <input type="color" value={form.accentColor || '#177e89'} onChange={set('accentColor')} style={{ width: 52, height: 38, padding: 2 }} />
+                  <input type="color" value={form.accentColor || '#7c6bb5'} onChange={set('accentColor')} style={{ width: 52, height: 38, padding: 2 }} />
                   <code>{form.accentColor}</code>
                 </span>
               </label>

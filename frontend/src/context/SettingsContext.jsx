@@ -53,8 +53,8 @@ const DEFAULT_SETTINGS = {
   servicesSubtitle: '',
   contactTitle: 'Contact & Feedback',
   bookingTitle: 'Book Your Consultation',
-  primaryColor: '#0f7a85',
-  accentColor: '#177e89',
+  primaryColor: '#55468c',
+  accentColor: '#7c6bb5',
   facebookUrl: '',
   instagramUrl: '',
   youtubeUrl: '',
@@ -68,14 +68,28 @@ const DEFAULT_SETTINGS = {
 
 const SettingsContext = createContext({ settings: DEFAULT_SETTINGS, reloadSettings: async () => {} });
 
+const OLD_THEME = { primaryColor: '#0f7a85', accentColor: '#177e89' };
+
 export function SettingsProvider({ children }) {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState(() => {
+    try {
+      const cached = JSON.parse(localStorage.getItem('hws-settings') || 'null');
+      return cached ? { ...DEFAULT_SETTINGS, ...cached } : DEFAULT_SETTINGS;
+    } catch { return DEFAULT_SETTINGS; }
+  });
 
   const reloadSettings = useCallback(async () => {
     try {
       const res = await api('/settings');
       if (res?.settings) {
-        setSettings((prev) => ({ ...prev, ...res.settings }));
+        const fresh = { ...res.settings };
+        if ((fresh.primaryColor || '').toLowerCase() === OLD_THEME.primaryColor) fresh.primaryColor = DEFAULT_SETTINGS.primaryColor;
+        if ((fresh.accentColor || '').toLowerCase() === OLD_THEME.accentColor) fresh.accentColor = DEFAULT_SETTINGS.accentColor;
+        setSettings((prev) => {
+          const merged = { ...prev, ...fresh };
+          try { localStorage.setItem('hws-settings', JSON.stringify(merged)); } catch { /* private mode */ }
+          return merged;
+        });
       }
     } catch {
       // Keep safe defaults if offline

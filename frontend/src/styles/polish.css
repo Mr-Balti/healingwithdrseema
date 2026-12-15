@@ -11,7 +11,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 
 /* Announcement bar (admin-controlled) */
 .announcement-bar {
-  background: linear-gradient(90deg, var(--teal-dark, #0f4c5c), var(--teal-strong, #0f7a85));
+  background: linear-gradient(90deg, var(--teal-dark, #2B2440), var(--teal-strong, #55468C));
   color: #fff; text-align: center; font-weight: 600; font-size: .92rem;
   padding: .55rem 1rem; letter-spacing: .01em;
 }
@@ -21,7 +21,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
   position: sticky; top: 0; z-index: 60;
   background: rgba(255, 255, 255, .92);
   backdrop-filter: saturate(1.4) blur(10px);
-  box-shadow: 0 1px 0 var(--line), 0 8px 24px rgba(15, 76, 92, .06);
+  box-shadow: 0 1px 0 var(--line), 0 8px 24px rgba(85, 70, 140, .06);
 }
 .nav-links a, .nav-track { padding: .55rem .8rem; border-radius: 999px; }
 .nav-links a:hover, .nav-track:hover { background: var(--aqua, #e6f4f4); }
@@ -51,15 +51,15 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
     linear-gradient(180deg, #f4fafa, #fff);
 }
 .hero h1 { letter-spacing: -.02em; line-height: 1.12; }
-.hero-media img { border-radius: 24px; box-shadow: 0 24px 48px rgba(15, 76, 92, .18); }
+.hero-media img { border-radius: 24px; box-shadow: 0 24px 48px rgba(85, 70, 140, .18); }
 
 /* Cards lift gently; whole card reads as one unit */
 .form-card, .item, .stat {
   border-radius: var(--radius);
-  box-shadow: 0 2px 10px rgba(15, 76, 92, .05);
+  box-shadow: 0 2px 10px rgba(85, 70, 140, .05);
 }
 .item, .stat { transition: transform .15s ease, box-shadow .15s ease; }
-.item:hover, .stat:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(15, 76, 92, .10); }
+.item:hover, .stat:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(85, 70, 140, .10); }
 .stat strong { letter-spacing: -.02em; }
 
 /* Inputs: clear boundaries + focus state */
@@ -137,7 +137,39 @@ tbody tr:hover { background: #f4fafa; }
   .mobile-book-cta {
     display: flex; position: fixed; left: 1rem; right: 1rem;
     bottom: calc(.9rem + env(safe-area-inset-bottom)); z-index: 70;
-    justify-content: center; box-shadow: 0 14px 32px rgba(15, 76, 92, .30);
+    justify-content: center; box-shadow: 0 14px 32px rgba(85, 70, 140, .30);
   }
   body { padding-bottom: 0; }
 }
+
+/* Full-screen centre logo loader */
+.app-loader {
+  position: fixed; inset: 0; z-index: 2000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem;
+  background: var(--cream);
+}
+.app-loader-logo { position: relative; width: 128px; height: 128px; display: grid; place-items: center; }
+.app-loader-logo img {
+  width: 96px; height: 96px; object-fit: contain; border-radius: 24px;
+  animation: loader-pulse 1.6s ease-in-out infinite;
+}
+.app-loader-ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 3px solid var(--line); border-top-color: var(--teal-strong);
+  animation: spin .9s linear infinite;
+}
+.app-loader p { margin: 0; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+@keyframes loader-pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.94); opacity: .82; } }
+
+/* Dashboard top bar (admin/patient/therapist — no public menu here) */
+.dash-topbar {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .55rem 1.25rem; background: #fff; border-bottom: 1px solid var(--line);
+}
+.dash-topbar-brand { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.dash-topbar-brand img { width: 42px; height: 42px; object-fit: contain; border-radius: 10px; }
+.dash-topbar-brand strong { display: block; line-height: 1.15; color: var(--teal-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-topbar-brand span { font-size: .78rem; color: var(--muted); text-transform: capitalize; }
+.dash-topbar-actions { display: flex; align-items: center; gap: .6rem; flex-shrink: 0; }
+@media (max-width: 560px) { .dash-topbar-brand span { display: none; } }

@@ -40,7 +40,7 @@ export default function Footer() {
 
   return (
     <footer style={{
-      background: 'linear-gradient(160deg, #0e2d32 0%, #173D43 50%, #0e3a3f 100%)',
+      background: 'linear-gradient(160deg, #241C3D 0%, #2B2440 50%, #3A2F5C 100%)',
       color: '#fff',
       marginTop: 'auto',
     }}>
