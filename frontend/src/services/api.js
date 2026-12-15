@@ -84,7 +84,33 @@ export async function api(path, { method = 'GET', body } = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* empty or non-JSON body */ }
   if (!res.ok) {
-    const err = new Error(data?.message || 'Something went wrong. Please try again.');
+    // Plain-language errors: always say what happened and what to do next,
+    // instead of a generic "something went wrong".
+    const serverMsg = typeof data?.message === 'string' ? data.message.trim() : '';
+    const generic = !serverMsg || /something went wrong/i.test(serverMsg) || /^route not found/i.test(serverMsg);
+    let message = serverMsg;
+    if (res.status === 400 && generic) {
+      message = 'Some information is missing or not valid. Please check the form and try again.';
+    } else if (res.status === 401) {
+      message = generic || /token|session|unauthor/i.test(serverMsg)
+        ? 'Your login session has expired. Please log in again to continue.'
+        : serverMsg;
+    } else if (res.status === 403 && generic) {
+      message = 'You do not have permission to do this. If you think this is a mistake, contact the clinic admin.';
+    } else if (res.status === 404) {
+      message = path.startsWith('/admin')
+        ? 'This admin feature is not available on the server yet — the backend update still needs to be deployed (Railway → Redeploy). Your existing data is safe.'
+        : (generic ? 'We could not find what you were looking for. It may have been moved or deleted.' : serverMsg);
+    } else if (res.status === 413) {
+      message = 'The file or image is too large. Please choose a smaller image and try again.';
+    } else if (res.status === 429) {
+      message = 'Too many attempts in a short time. Please wait a few minutes and try again.';
+    } else if (res.status >= 500) {
+      message = 'The server hit a problem while doing this. Your data is safe — please wait a moment and try again. If it keeps happening, the backend may need a redeploy (Railway → Redeploy).';
+    } else if (generic) {
+      message = 'This could not be completed. Please check your internet connection and try again.';
+    }
+    const err = new Error(message);
     err.status = res.status;
     err.errors = data?.errors;
     throw err;

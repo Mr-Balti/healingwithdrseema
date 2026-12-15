@@ -276,7 +276,7 @@ export default function AdminAppointments() {
         </Input>
       </div>
 
-      {loading ? <Loader /> : error ? <ErrorMessage>{error}</ErrorMessage> : !data?.items?.length ? <EmptyState title="No appointments found" /> : (
+      {loading ? <Loader /> : error ? <ErrorMessage>{error}</ErrorMessage> : !data?.items?.length ? <EmptyState title="No appointments found" text="No appointment matches your search or filters. Try clearing them to see everything." /> : (
         <>
           <div className="table-wrap">
             <table>
