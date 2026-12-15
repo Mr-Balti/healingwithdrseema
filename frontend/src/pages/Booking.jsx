@@ -56,6 +56,19 @@ const { data, loading, error, reload } = useAsync(async () => {
   });
 
   const [state, setState] = useState({ loading: false, error: '' });
+  const [emailOtp, setEmailOtp] = useState('');
+  const [otpState, setOtpState] = useState({ sending: false, sent: false, message: '' });
+
+  const sendEmailCode = async () => {
+    if (!patientInfo.email) return setState({ loading: false, error: 'Please enter your email address first, then tap Send code.' });
+    setOtpState({ sending: true, sent: false, message: '' });
+    try {
+      const r = await appointmentService.sendGuestEmailOtp(patientInfo.email, patientInfo.name);
+      setOtpState({ sending: false, sent: true, message: r.message || 'Code sent. Please check your inbox (and spam folder).' });
+    } catch (err) {
+      setOtpState({ sending: false, sent: false, message: err.message });
+    }
+  };
 
   useEffect(() => {
     if (user) {
@@ -96,6 +109,9 @@ const { data, loading, error, reload } = useAsync(async () => {
     if (!patientInfo.name || !patientInfo.email || !patientInfo.phone) {
       return setState({ loading: false, error: 'Please provide your full name, email, and phone number.' });
     }
+    if (!user && !/^\d{6}$/.test(emailOtp.trim())) {
+      return setState({ loading: false, error: 'Please verify your email: tap "Send code", then enter the 6-digit code sent to your email.' });
+    }
 
     setState({ loading: true, error: '' });
     try {
@@ -103,6 +119,7 @@ const { data, loading, error, reload } = useAsync(async () => {
         availabilityId: slotId,
         sessionType,
         whatsappNotificationRequested: true,
+        emailOtp: user ? undefined : emailOtp.trim(),
         notes: patientInfo.notes,
         guestInfo: {
           name: patientInfo.name,
@@ -222,6 +239,26 @@ const { data, loading, error, reload } = useAsync(async () => {
                   hint="Appointment confirmation & meeting link are delivered here."
                 />
               </div>
+
+              {!user && (
+                <div style={{ background: '#F1EDE4', border: '1px solid #E5E0D5', borderRadius: 12, padding: '1rem', margin: '0 0 1rem' }}>
+                  <strong style={{ display: 'block', marginBottom: '.35rem' }}>Verify your email</strong>
+                  <p style={{ margin: '0 0 .7rem', color: 'var(--muted)', fontSize: '.9rem' }}>
+                    Booking updates are sent to your email, so we first confirm it is real.
+                    Tap Send code, then enter the 6-digit code from your inbox.
+                  </p>
+                  <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', alignItems: 'end' }}>
+                    <div style={{ flex: '1 1 180px' }}>
+                      <Input label="6-digit email code" value={emailOtp} inputMode="numeric" maxLength={6}
+                        onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 123456" />
+                    </div>
+                    <button type="button" className="btn btn-secondary" onClick={sendEmailCode} disabled={otpState.sending}>
+                      {otpState.sending ? 'Sending…' : otpState.sent ? 'Resend code' : 'Send code'}
+                    </button>
+                  </div>
+                  {otpState.message && <p style={{ margin: '.6rem 0 0', fontSize: '.9rem' }}>{otpState.message}</p>}
+                </div>
+              )}
 
               <Input
                 label="Mobile Phone Number"

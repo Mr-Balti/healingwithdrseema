@@ -6,6 +6,7 @@ import { isProd } from '../config/env.js';
 import { paymentConfig } from '../config/payment.js';
 import { sha256, timingSafeEqualHex } from '../utils/helpers.js';
 import { createCheckout, applyVerifiedResult } from '../services/paymentService.js';
+import { emailStatus } from './appointmentController.js';
 
 /**
  * Only the owner (logged-in patient), a guest holding the booking key, or an admin may act on an appointment.
@@ -126,6 +127,7 @@ export const uploadManualReceipt = asyncHandler(async (req, res) => {
     throw err;
   }
 
+  await emailStatus(claimed, 'pending_review');
   res.status(201).json({
     success: true,
     payment,

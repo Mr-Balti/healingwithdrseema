@@ -8,6 +8,7 @@ export const appointmentService = {
     if (res?.accessKey && res?.appointment?._id) bookingKeys.set(res.appointment._id, res.accessKey);
     return res;
   },
+  sendGuestEmailOtp: (email, name) => api('/appointments/guest-email-otp', { method: 'POST', body: { email, name } }),
   mine: () => api('/appointments/mine'),
   forTherapist: () => api('/appointments/therapist'),
   get: (id) => api(`/appointments/${id}`),
